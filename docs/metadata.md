@@ -70,12 +70,13 @@ The loaders ignore `$schema`; it is for editors only.
 
 ## Editing metadata in the editor
 
-[IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor) is a desktop app (Electron) for writing this metadata through forms instead of by hand. It's an early version: run it from source, or build its Windows installer.
+[IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor) is a desktop app (Electron) for writing this metadata through forms instead of by hand. Installers for Windows, macOS and Linux are in its [latest release](https://github.com/Breeze/ideablade-validation-editor/releases/latest).
 
 - **Where the metadata lives:** JSON files; a `ModelValidationMetadataMap` object in a TypeScript file, such as TempHire's `client-validation-metadata.ts`; or a JSON string in a C# file, for `AddMetadataJson`. Several files open side by side, and the editor checks them together, as the library merges several metadata maps. Saving a TS or C# file rewrites only the metadata object or string.
 - **Checks as you type:** the schema, and this library itself: unknown validator names, expressions that don't parse, `from` and `extends` that lead nowhere, and [error keys](#error-keys) that two rules would share.
 - **Real names instead of free text:** it reads model types and properties from Breeze metadata and from TypeScript and C# view models and DTOs, and your application's own validators (with the context settings they read) and expression functions. It offers them in the forms and in code completion for [expressions](expressions.md), and warns about names it doesn't know.
 - **Try it:** validate a sample object against the rules as they are.
+- **The rules in plain English:** File → Print Rules (or Export Rules as HTML or PDF) writes every open metadata file as a document for people who don't read JSON or code, such as the people who decide on the rules. Each rule is one statement, such as "Date of birth must be on or before today" or "State must be given, only if Country is 'US'", with its message and its [error key](#error-keys) as the rule's ID. A `pattern` is explained step by step. An `expression` is described by its `$comment`, else its message, with the expression itself below.
 
 ## Top level
 
