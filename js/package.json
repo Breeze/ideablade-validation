@@ -1,7 +1,7 @@
 {
   "name": "ideablade-validation",
   "version": "0.1.1",
-  "description": "Data-store agnostic, metadata-driven validation framework with Angular providers, React hooks and a Breeze adapter.",
+  "description": "Cross-platform rules engine for validation: rules in portable JSON metadata, shared with .NET, validating live data continuously. Angular, React and Breeze integrations.",
   "keywords": [
     "validation",
     "metadata",
