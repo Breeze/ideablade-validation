@@ -9,9 +9,9 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>IdeaBlade.Validation</PackageId>
-    <Version>0.1.1</Version>
-    <Description>Data-store agnostic, metadata-driven validation framework. Server-side (.NET) counterpart of the ideablade-validation npm package: the same JSON metadata, validators and safe expression language on client and server.</Description>
-    <PackageTags>validation;metadata;rules;breeze;expressions</PackageTags>
+    <Version>0.1.2</Version>
+    <Description>Cross-platform rules engine for validation: rules in portable JSON metadata, validating live data on the server. The .NET counterpart of the ideablade-validation npm package, running the same metadata, validators and safe expression language as the client.</Description>
+    <PackageTags>validation;metadata;rules;rules-engine;breeze;expressions</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>

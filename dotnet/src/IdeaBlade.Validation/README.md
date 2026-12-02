@@ -1,8 +1,13 @@
 # IdeaBlade.Validation
 
-Data-store agnostic, metadata-driven validation for .NET. This is the server-side counterpart of the
-`ideablade-validation` npm package. Both use the same JSON metadata, the same validator names and the same
-safe expression language, so client and server validate identically.
+A **cross-platform rules engine for validation**, in .NET and TypeScript. Define the rules once, in portable
+JSON metadata, and validate live data with them on the server and on the client.
+
+This is the .NET package. Its client-side counterpart is the
+[`ideablade-validation`](https://www.npmjs.com/package/ideablade-validation) npm package, with Angular, React and
+Breeze integrations. Both run the same JSON metadata, the same validator names and the same safe expression
+language, so client and server validate identically, and the rules are written once instead of once per tier.
+As with any 0.x version, the API may still change between minor versions.
 
 ```csharp
 services.AddIdeaBladeValidation(v => v
@@ -22,4 +27,9 @@ if (errors.HasErrors()) { /* errors[i].ErrorMessage, .PropertyNames, .Id */ }
 - Bring your own engine by implementing `IExpressionEvaluator`.
 
 Full documentation: [docs/dotnet.md](https://github.com/Breeze/ideablade-validation/blob/main/docs/dotnet.md)
-(in the repository at `../../docs/dotnet.md`).
+(in the repository at `../../docs/dotnet.md`). Why rules belong with the data rather than in forms, and how the
+library compares with schema libraries such as Zod: [the repository README](https://github.com/Breeze/ideablade-validation#why-this-framework).
+
+The rules can be written through forms in [IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor),
+a desktop app that opens metadata in JSON, TypeScript and C# files. [TempHire](https://github.com/Breeze/temphire.server)
+is an example app whose .NET server checks every save against the database as it will be after the save.
