@@ -21,7 +21,7 @@ IdeaBlade Validation puts the rules with the data instead. The rules for each ty
 - Validators can be **sync or async**. Async validators may return Observables or Promises, with a timeout.
 - **Continuous validation** of live objects, up to whole entity stores, such as a Breeze `EntityManager`, an NgRx store or your own cache, including rules across entities ("a customer has at least one address").
 - **Error visibility**: a new record is not all red before the user has typed anything. Its first errors show once the user gets to a field, errors the user causes show at once (also across fields), and everything shows on a save attempt.
-- **No `eval`.** Conditions and expressions run in a safe, sandboxed expression interpreter that works under a strict Content Security Policy. The grammar is shared with the .NET package.
+- **No `eval`.** Conditions and expressions run in a safe, sandboxed expression interpreter that works under a strict Content Security Policy. The grammar is shared with the .NET package, and dates take durations: `model.dateOfBirth + 18y <= model.hireDate`.
 - **Angular** (standalone providers, signals, reactive, template-driven and Signal Forms) and **React** (hooks) integrations, both optional peer dependencies.
 - **Any data layer.** The core knows nothing about where your data comes from: Breeze, an ORM or REST client, NgRx, MobX, or plain objects. A ready-made **Breeze 3** integration ships with the package, built only on the core's public extension points, so any other persistence layer plugs in the same way ([Integrating your data layer](https://github.com/Breeze/ideablade-validation/blob/main/docs/concepts.md#integrating-your-data-layer)).
 
