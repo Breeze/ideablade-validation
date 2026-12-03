@@ -1,5 +1,6 @@
 export type * from './ast.js';
 export { parseExpression } from './parser.js';
+export { Duration, DURATION_UNITS, addDuration } from './duration.js';
 export { ExpressionSyntaxError, ExpressionEvaluationError } from './errors.js';
 export { SafeNamespace, DEFAULT_GLOBALS } from './builtins.js';
 export {

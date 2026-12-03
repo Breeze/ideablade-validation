@@ -6,15 +6,17 @@ import type {
   CallNode,
   UnaryOperator,
 } from './ast.js';
+import { DURATION_UNITS, type DurationUnit } from './duration.js';
 import { ExpressionSyntaxError } from './errors.js';
 
-type TokenType = 'num' | 'str' | 'ident' | 'punct' | 'regex' | 'eof';
+type TokenType = 'num' | 'duration' | 'str' | 'ident' | 'punct' | 'regex' | 'eof';
 
 interface Token {
   type: TokenType;
   value: string;
-  /** Parsed literal value for num/str tokens */
+  /** Parsed literal value for num/str tokens, the amount for duration tokens */
   literal?: string | number;
+  /** Regex flags, or a duration's unit */
   flags?: string;
   pos: number;
 }
@@ -44,6 +46,11 @@ const FORBIDDEN_WORDS = new Set([
 export const NEW_ALLOWED = new Set(['Date']);
 
 const MAX_DEPTH = 200;
+
+const DURATION_UNIT_CHARS: ReadonlySet<string> = new Set(DURATION_UNITS);
+
+/** The largest duration amount (it fits a 32-bit integer, which .NET's date methods take). */
+const MAX_DURATION_AMOUNT = 1_000_000_000;
 
 function isIdentStart(ch: string): boolean {
   return /[A-Za-z_$]/.test(ch);
@@ -81,7 +88,7 @@ class Lexer {
     if (!t) {
       return true;
     }
-    if (t.type === 'num' || t.type === 'str' || t.type === 'regex') {
+    if (t.type === 'num' || t.type === 'duration' || t.type === 'str' || t.type === 'regex') {
       return false;
     }
     if (t.type === 'ident') {
@@ -168,6 +175,18 @@ class Lexer {
     }
     const text = src.slice(start, this.pos).replace(/_/g, '');
     const value = Number(text);
+    const unit = src[this.pos] ?? '';
+    if (DURATION_UNIT_CHARS.has(unit) && !isIdentPart(src[this.pos + 1] ?? '') && !Number.isNaN(value)) {
+      // A duration literal: 18y, 30d, 2h
+      if (!/^[0-9]+$/.test(text)) {
+        this.error(`A duration needs a whole number, like 18y or 36h, not '${src.slice(start, this.pos + 1)}'`, start);
+      }
+      if (value > MAX_DURATION_AMOUNT) {
+        this.error(`Duration '${src.slice(start, this.pos + 1)}' is too large`, start);
+      }
+      this.pos++;
+      return { type: 'duration', value: src.slice(start, this.pos), literal: value, flags: unit, pos: start };
+    }
     if (Number.isNaN(value) || isIdentPart(src[this.pos] ?? '')) {
       this.error(`Invalid number literal '${src.slice(start, this.pos + 1)}'`, start);
     }
@@ -577,6 +596,8 @@ class Parser {
       case 'num':
       case 'str':
         return { type: 'Literal', value: t.literal };
+      case 'duration':
+        return { type: 'Duration', amount: t.literal as number, unit: t.flags as DurationUnit };
       case 'regex':
         return { type: 'Regex', pattern: t.value, flags: t.flags ?? '' };
       case 'ident': {

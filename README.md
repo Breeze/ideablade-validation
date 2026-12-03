@@ -40,7 +40,7 @@ Use a schema library to parse and type untrusted input. Use IdeaBlade Validation
 - Validators can be **sync or async**. Async validators may return Observables, Promises or Tasks, with a timeout.
 - **Error visibility**: a new record is not all red before the user has typed anything. Its first errors show once the user gets to a field, errors the user causes show at once (also across fields), and everything shows on a save attempt.
 - **Continuous validation** of whole entity stores, such as a Breeze `EntityManager`, an NgRx store or your own cache, that re-validates as entities change.
-- **No `eval`.** Conditions and expressions run in a safe, sandboxed expression interpreter that works under a strict CSP. One grammar is shared by both platforms.
+- **No `eval`.** Conditions and expressions run in a safe, sandboxed expression interpreter that works under a strict CSP. One grammar is shared by both platforms, including date arithmetic such as `model.dateOfBirth + 18y <= model.hireDate`.
 - First-class **Angular** (standalone providers, signals, reactive, template-driven and Signal Forms) and **React** (hooks) integrations, both optional peer dependencies.
 - **Any data layer.** A ready-made **Breeze 3** integration ships with the package (an entity store, a model type resolver, a rule source and a validator), also an optional peer dependency. Any other persistence layer plugs into the same public extension points.
 - A **[metadata editor](#metadata-editor)**, a desktop app for writing the rules through forms, with the library's own checks.

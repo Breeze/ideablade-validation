@@ -18,6 +18,15 @@ namespace IdeaBlade.Validation.Expressions
         public LiteralNode(object? value) { Value = value; }
     }
 
+    /// <summary>A duration literal such as <c>18y</c> or <c>30d</c>, which can be added to or subtracted from a date.</summary>
+    public sealed class DurationNode : ExpressionNode
+    {
+        public double Amount { get; }
+        /// <summary>One of y, M, w, d, h, m, s.</summary>
+        public string Unit { get; }
+        public DurationNode(double amount, string unit) { Amount = amount; Unit = unit; }
+    }
+
     public sealed class RegexNode : ExpressionNode
     {
         public string Pattern { get; }

@@ -117,6 +117,29 @@ describe('SafeExpressionEvaluator', () => {
     expect(evaluator.evaluate('/a\\/b/.test(s)', { s: 'a/b' })).toBe(true);
   });
 
+  it('adds durations to dates without changing the date', () => {
+    const evaluator = new SafeExpressionEvaluator();
+    const dateOfBirth = new Date(2000, 4, 15, 8, 30);
+    const result = evaluator.evaluate('model.dateOfBirth + 18y', { model: { dateOfBirth } });
+    expect(result).toEqual(new Date(2018, 4, 15, 8, 30));
+    expect(dateOfBirth).toEqual(new Date(2000, 4, 15, 8, 30));
+    expect(evaluator.evaluate('model.dateOfBirth + 18y <= model.hireDate', { model: { dateOfBirth, hireDate: new Date(2018, 4, 15, 9) } })).toBe(true);
+    expect(evaluator.evaluate('model.dateOfBirth+18y <= model.hireDate', { model: { dateOfBirth, hireDate: new Date(2018, 4, 14) } })).toBe(false);
+  });
+
+  it('says what went wrong with durations', () => {
+    const evaluator = new SafeExpressionEvaluator();
+    expect(() => evaluator.evaluate('model.year + 1y', { model: { year: 2024 } })).toThrow('Cannot add a duration (1y) to a number; durations go with dates');
+    expect(() => evaluator.evaluate('1y + 1y', {})).toThrow('A duration (1y) can only be added to or subtracted from a date');
+    expect(() => evaluator.evaluate('-1y', {})).toThrow('A duration (1y) can only be added to or subtracted from a date');
+    const syntax = checkExpression('model.a + 1.5d');
+    expect(syntax.valid).toBe(false);
+    if (!syntax.valid) {
+      expect(syntax.error.reason).toBe("A duration needs a whole number, like 18y or 36h, not '1.5d'");
+      expect(syntax.error.position).toBe(10);
+    }
+  });
+
   it('never exposes the global object', () => {
     const evaluator = new SafeExpressionEvaluator();
     for (const expr of ['globalThis', 'window', 'process', 'require', 'Function', 'Reflect', 'Proxy']) {

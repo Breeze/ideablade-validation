@@ -33,7 +33,7 @@ All of these are registered by default (`defaultValidators` in TS, `DefaultValid
 
 - **numbers**, or numeric strings;
 - **dates**, as ISO or other parseable strings;
-- **relative dates**: `now`, `today`, `now-18y`, `today+30d`, `now+2h`. The units are `y` (years), `M` (months), `w` (weeks), `d` (days), `h` (hours) and `m` (minutes). A missing unit means years, so `now-20` is 20 years ago. Year offsets are capped at 150.
+- **relative dates**: `now`, `today`, `now-18y`, `today+30d`, `now+2h`. The units are `y` (years), `M` (months), `w` (weeks), `d` (days), `h` (hours) and `m` (minutes). A missing unit means years, so `now-20` is 20 years ago. Year offsets are capped at 150. A day the target month doesn't have becomes its last day (`today+1M` on January 31 is the last day of February), the same arithmetic as an expression's [durations](expressions.md#dates-and-durations) (`model.dateOfBirth + 18y`).
 - **relative years**: `year`, `year+1`, `year-5`. These give the calendar year as a number.
 
 When the bound is a date, the value is compared as a date. Messages can use `%minValueText%`/`%maxValueText%` (formatted).

@@ -199,6 +199,7 @@ namespace IdeaBlade.Validation.Expressions
                 switch (node)
                 {
                     case LiteralNode lit: return lit.Value;
+                    case DurationNode dur: return new Duration(dur.Amount, dur.Unit);
                     case RegexNode re: return JsRegExp.Create(re.Pattern, re.Flags);
                     case IdentifierNode id:
                         if (!env.Has(id.Name)) throw Fail($"Unknown identifier '{id.Name}'");
@@ -227,6 +228,8 @@ namespace IdeaBlade.Validation.Expressions
                         {
                             if (un.Operator == "typeof" && un.Argument is IdentifierNode tid && !env.Has(tid.Name)) return "undefined";
                             var v = Export(Eval(un.Argument, env));
+                            if (v is Duration d && (un.Operator == "-" || un.Operator == "+"))
+                                throw Fail($"A duration ({d}) can only be added to or subtracted from a date");
                             switch (un.Operator)
                             {
                                 case "!": return !JsRuntime.Truthy(v);
@@ -259,6 +262,7 @@ namespace IdeaBlade.Validation.Expressions
             {
                 var l = Export(Eval(node.Left, env));
                 var r = Export(Eval(node.Right, env));
+                if (l is Duration || r is Duration) return DateArithmetic(node.Operator, l, r);
                 switch (node.Operator)
                 {
                     case "+": return JsRuntime.Add(l, r);
@@ -276,6 +280,29 @@ namespace IdeaBlade.Validation.Expressions
                     case "!==": return !JsRuntime.StrictEquals(l, r);
                 }
                 throw Fail($"Unsupported operator '{node.Operator}'");
+            }
+
+            /// <summary><c>date + 18y</c>, <c>18y + date</c>, <c>date - 18y</c>. A nullish date gives undefined, so comparisons with it are false.</summary>
+            private object? DateArithmetic(string op, object? l, object? r)
+            {
+                var duration = r as Duration ?? (Duration)l!;
+                var date = r is Duration ? l : r;
+                var allowed = !(date is Duration) && (op == "+" || (op == "-" && r is Duration));
+                if (!allowed) throw Fail($"A duration ({duration}) can only be added to or subtracted from a date");
+                if (JsRuntime.IsNullish(date)) return Undefined.Value;
+                if (!(JsRuntime.Normalize(date) is DateTime dt))
+                {
+                    var type = JsRuntime.TypeOf(date);
+                    throw Fail($"Cannot {(op == "+" ? "add" : "subtract")} a duration ({duration}) {(op == "+" ? "to" : "from")} {(type == "object" ? "an object" : "a " + type)}; durations go with dates");
+                }
+                try
+                {
+                    return Duration.Add(dt, op == "-" ? -duration.Amount : duration.Amount, duration.Unit);
+                }
+                catch (ArgumentOutOfRangeException e)
+                {
+                    throw Fail($"The date {(op == "+" ? "plus" : "minus")} {duration} is not a valid date", e);
+                }
             }
 
             private string PropertyKey(MemberNode node, Scope env)

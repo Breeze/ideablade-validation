@@ -1,4 +1,4 @@
-import type { ExpressionNode, ArrowNode, BinaryNode, CallNode, MemberNode } from './ast.js';
+import type { ExpressionNode, ArrowNode, BinaryNode, BinaryOperator, CallNode, MemberNode } from './ast.js';
 import {
   ARRAY_METHODS,
   BOOLEAN_METHODS,
@@ -11,6 +11,7 @@ import {
   STRING_METHODS,
   SafeNamespace,
 } from './builtins.js';
+import { Duration, addDuration } from './duration.js';
 import { ExpressionEvaluationError, ExpressionSyntaxError } from './errors.js';
 import { parseExpression } from './parser.js';
 
@@ -118,6 +119,8 @@ class Interpreter {
     switch (node.type) {
       case 'Literal':
         return node.value;
+      case 'Duration':
+        return new Duration(node.amount, node.unit);
       case 'Regex':
         return new RegExp(node.pattern, node.flags);
       case 'Identifier':
@@ -154,6 +157,9 @@ class Interpreter {
           return 'undefined'; // like JS, typeof on an undeclared identifier does not throw
         }
         const v = this.export(this.eval(node.argument, env));
+        if (v instanceof Duration && (node.operator === '-' || node.operator === '+')) {
+          this.fail(`A duration (${v}) can only be added to or subtracted from a date`);
+        }
         switch (node.operator) {
           case '!':
             return !v;
@@ -191,6 +197,9 @@ class Interpreter {
   private evalBinary(node: BinaryNode, env: Environment): unknown {
     const l = this.export(this.eval(node.left, env)) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = this.export(this.eval(node.right, env)) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (l instanceof Duration || r instanceof Duration) {
+      return this.dateArithmetic(node.operator, l, r);
+    }
     switch (node.operator) {
       case '+': return l + r;
       case '-': return l - r;
@@ -206,6 +215,27 @@ class Interpreter {
       case '===': return l === r;
       case '!==': return l !== r;
     }
+  }
+
+  /** `date + 18y`, `18y + date`, `date - 18y`. A nullish date gives `undefined`, so comparisons with it are false. */
+  private dateArithmetic(operator: BinaryOperator, l: unknown, r: unknown): unknown {
+    const duration = r instanceof Duration ? r : (l as Duration);
+    const date = r instanceof Duration ? l : r;
+    const allowed = !(date instanceof Duration) && (operator === '+' || (operator === '-' && r instanceof Duration));
+    if (!allowed) {
+      this.fail(`A duration (${duration}) can only be added to or subtracted from a date`);
+    }
+    if (date == null) {
+      return undefined;
+    }
+    if (!(date instanceof Date)) {
+      this.fail(`Cannot ${operator === '+' ? 'add' : 'subtract'} a duration (${duration}) ${operator === '+' ? 'to' : 'from'} ${typeof date === 'object' ? describeType(date) : `a ${typeof date}`}; durations go with dates`);
+    }
+    const result = addDuration(date, operator === '-' ? -duration.amount : duration.amount, duration.unit);
+    if (Number.isNaN(result.getTime())) {
+      this.fail(`The date ${operator === '+' ? 'plus' : 'minus'} ${duration} is not a valid date`);
+    }
+    return result;
   }
 
   private propertyKey(node: MemberNode, env: Environment): string {

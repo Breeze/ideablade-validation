@@ -24,7 +24,7 @@ This is safe only while every expression is written by a developer and shipped w
 
 Both libraries ship a **safe expression evaluator**:
 
-1. A **parser** turns the expression into an AST. Parsing accepts only a side-effect-free JavaScript subset: literals, property access, `?.`, `??`, arithmetic, comparison, logical operators, ternaries, arrow functions as callbacks, array and object literals, regex literals, and `new Date(...)`. The parser rejects statements, assignment, `++`/`--`, `function`, `this`, `new` for anything but `Date`, template interpolation, spread, `delete`, `in` and `instanceof`.
+1. A **parser** turns the expression into an AST. Parsing accepts only a side-effect-free JavaScript subset: literals, property access, `?.`, `??`, arithmetic, comparison, logical operators, ternaries, arrow functions as callbacks, array and object literals, regex literals, durations (`18y`, added to or subtracted from a date), and `new Date(...)`. The parser rejects statements, assignment, `++`/`--`, `function`, `this`, `new` for anything but `Date`, template interpolation, spread, `delete`, `in` and `instanceof`.
 2. An **interpreter** walks the AST. It never generates code, so it works under a strict CSP with no `'unsafe-eval'`.
 3. **Allow-lists** control what can be called:
    - Only listed methods work on strings, arrays, numbers, booleans, dates and regexps. Mutating methods such as `push`, `sort`, `splice` and the Date setters are excluded.

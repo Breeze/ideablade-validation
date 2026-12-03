@@ -778,4 +778,10 @@ describe('resolveBound', () => {
     expect((resolveBound('now-30m', now) as Date).getMinutes()).toBe(0);
     expect((resolveBound('2024-01-31', now) as Date).getUTCDate()).toBe(31);
   });
+
+  it('moves to the last day of a shorter month, like an expression duration and .NET', () => {
+    const jan31 = new Date(2024, 0, 31, 9, 0);
+    expect((resolveBound('today+1M', jan31) as Date).toISOString()).toBe(new Date(2024, 1, 29).toISOString());
+    expect((resolveBound('now+1y', new Date(2024, 1, 29)) as Date).toISOString()).toBe(new Date(2025, 1, 28).toISOString());
+  });
 });
