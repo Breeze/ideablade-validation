@@ -20,13 +20,18 @@ namespace IdeaBlade.Validation.Expressions
             return new Parser(source).Parse();
         }
 
-        private enum TokenType { Num, Str, Ident, Punct, Regex, Eof }
+        /// <summary>The largest duration amount (it fits the int that DateTime.AddMonths takes).</summary>
+        internal const double MaxDurationAmount = 1_000_000_000;
+
+        private enum TokenType { Num, Duration, Str, Ident, Punct, Regex, Eof }
 
         private sealed class Token
         {
             public TokenType Type;
             public string Value = "";
+            /// <summary>The parsed value of a Num or Str token, the amount of a Duration token.</summary>
             public object? Literal;
+            /// <summary>Regex flags, or a duration's unit.</summary>
             public string Flags = "";
             public int Pos;
         }
@@ -87,7 +92,7 @@ namespace IdeaBlade.Validation.Expressions
             {
                 var t = _last;
                 if (t == null) return true;
-                if (t.Type == TokenType.Num || t.Type == TokenType.Str || t.Type == TokenType.Regex) return false;
+                if (t.Type == TokenType.Num || t.Type == TokenType.Duration || t.Type == TokenType.Str || t.Type == TokenType.Regex) return false;
                 if (t.Type == TokenType.Ident) return t.Value == "typeof";
                 return !(t.Value == ")" || t.Value == "]" || t.Value == "}");
             }
@@ -159,6 +164,16 @@ namespace IdeaBlade.Validation.Expressions
                     var text = _src.Substring(start, _pos - start).Replace("_", "");
                     if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
                         throw Error($"Invalid number literal '{text}'", start);
+                }
+                if (_pos < _src.Length && Duration.Units.IndexOf(_src[_pos]) >= 0 && !IsIdentPart(At(_pos + 1)))
+                {
+                    // A duration literal: 18y, 30d, 2h
+                    var literal = _src.Substring(start, _pos - start + 1);
+                    if (!_src.Substring(start, _pos - start).Replace("_", "").All(IsDigit))
+                        throw Error($"A duration needs a whole number, like 18y or 36h, not '{literal}'", start);
+                    if (value > MaxDurationAmount) throw Error($"Duration '{literal}' is too large", start);
+                    _pos++;
+                    return new Token { Type = TokenType.Duration, Value = literal, Literal = value, Flags = _src[_pos - 1].ToString(), Pos = start };
                 }
                 if (_pos < _src.Length && IsIdentPart(_src[_pos]))
                     throw Error($"Invalid number literal '{_src.Substring(start, _pos - start + 1)}'", start);
@@ -497,6 +512,8 @@ namespace IdeaBlade.Validation.Expressions
                     case TokenType.Num:
                     case TokenType.Str:
                         return new LiteralNode(t.Literal);
+                    case TokenType.Duration:
+                        return new DurationNode((double)t.Literal!, t.Flags);
                     case TokenType.Regex:
                         return new RegexNode(t.Value, t.Flags);
                     case TokenType.Ident:

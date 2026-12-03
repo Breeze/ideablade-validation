@@ -2,8 +2,13 @@
  * AST for the validation expression language: a side-effect-free subset of JavaScript expressions.
  * See docs/expressions.md for the full grammar.
  */
+import type { DurationUnit } from './duration.js';
+
+export type { DurationUnit };
+
 export type ExpressionNode =
   | LiteralNode
+  | DurationNode
   | RegexNode
   | IdentifierNode
   | ArrayNode
@@ -21,6 +26,13 @@ export type ExpressionNode =
 export interface LiteralNode {
   type: 'Literal';
   value: string | number | boolean | null | undefined;
+}
+
+/** A duration literal such as `18y` or `30d`, which can be added to or subtracted from a date. */
+export interface DurationNode {
+  type: 'Duration';
+  amount: number;
+  unit: DurationUnit;
 }
 
 export interface RegexNode {

@@ -52,19 +52,9 @@ namespace IdeaBlade.Validation.Validators
             return Builtins.ParseDate(trimmed) is DateTime parsed ? (object)parsed : trimmed;
         }
 
-        private static DateTime Add(DateTime date, int amount, string unit)
-        {
-            switch (unit)
-            {
-                case "y": case "Y": return date.AddYears(amount);
-                case "M": return date.AddMonths(amount);
-                case "w": case "W": return date.AddDays(amount * 7);
-                case "d": case "D": return date.AddDays(amount);
-                case "h": case "H": return date.AddHours(amount);
-                case "m": return date.AddMinutes(amount);
-                default: return date;
-            }
-        }
+        /// <summary>Same calendar arithmetic as the expressions' durations (<c>model.dateOfBirth + 18y</c>). Upper-case Y, D, H, W are accepted too.</summary>
+        private static DateTime Add(DateTime date, int amount, string unit) =>
+            Duration.Add(date, amount, unit == "M" || unit == "m" ? unit : unit.ToLowerInvariant());
 
         /// <summary>Converts a value to a number comparable with the bound (dates → epoch ms).</summary>
         public static double? ToComparable(object? value, object? likeBound)

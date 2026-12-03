@@ -1,3 +1,5 @@
+import { addDuration, type DurationUnit } from '../expressions/duration.js';
+
 /**
  * Resolves range bounds used by the `range`, `dateRange` and `numericRange` validators.
  *
@@ -43,7 +45,7 @@ export function resolveBound(bound: unknown, now: Date = new Date()): number | D
       const sign = rel[2] === '-' ? -1 : 1;
       const unit = rel[4] ?? 'y';
       const amount = unit === 'y' ? Math.min(Number(rel[3]), MAX_YEARS) : Number(rel[3]);
-      addToDate(base, sign * amount, unit);
+      return addToDate(base, sign * amount, unit);
     }
     return base;
   }
@@ -52,33 +54,10 @@ export function resolveBound(bound: unknown, now: Date = new Date()): number | D
   return Number.isNaN(parsed) ? trimmed : new Date(parsed);
 }
 
-function addToDate(date: Date, amount: number, unit: string): void {
-  switch (unit) {
-    case 'y':
-      date.setFullYear(date.getFullYear() + amount);
-      break;
-    case 'M':
-      date.setMonth(date.getMonth() + amount);
-      break;
-    case 'w':
-      date.setDate(date.getDate() + amount * 7);
-      break;
-    case 'd':
-      date.setDate(date.getDate() + amount);
-      break;
-    case 'h':
-      date.setHours(date.getHours() + amount);
-      break;
-    case 'm':
-      date.setMinutes(date.getMinutes() + amount);
-      break;
-    case 'Y':
-    case 'D':
-    case 'H':
-    case 'W':
-      addToDate(date, amount, unit.toLowerCase());
-      break;
-  }
+/** Same calendar arithmetic as the expressions' durations (`model.dateOfBirth + 18y`). Upper-case Y, D, H, W are accepted too. */
+function addToDate(date: Date, amount: number, unit: string): Date {
+  const u = unit === 'M' || unit === 'm' ? unit : unit.toLowerCase();
+  return addDuration(date, amount, u as DurationUnit);
 }
 
 /** Converts a value to something comparable with the given bound (Date → epoch ms, otherwise number). */
