@@ -93,7 +93,7 @@ The framework doesn't know what kind of store it is; every store has the same sh
 | Angular | `provideValidationScope(() => entityStore)` in a route's or component's providers; `inject(ValidationService).setEntityStore(...)` |
 | React | `useValidationScope(entityStore)`, passed to a nested `<ValidationProvider service={...}>` |
 
-> **In TempHire:** the resource management route has its own scope, for the unit of work it shows. In Angular, [`resource-mgt.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-mgt.component.ts) provides it with `provideValidationScope()` and moves it to another unit of work with `setEntityStore`; in React, [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates it with `useValidationScope`. The scope's `validateEntityStore()` keeps its Save button and the "at least one address" alert current.
+> **In TempHire:** the resource management route has its own scope, for the unit of work it shows. In Angular, [`resource-mgt.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-mgt.component.ts) provides it with `provideValidationScope()` and moves it to another unit of work with `setEntityStore`; in React, [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates it with `useValidationScope`. The scope's `validateEntityStore()` keeps the tab marks and the "at least one address" alert current; Save validates the unit of work again when clicked.
 
 ## Rules that span properties
 
