@@ -463,6 +463,8 @@ export class FormModelValidation {
   private readonly state = signal<readonly ValidationError[]>([]);
   /** The model the controls' touched and dirty flags belong to: see {@link followModel}. */
   private model?: unknown;
+  /** True while {@link followModel} clears the flags: the events that emits are not touches. */
+  private clearingFlags = false;
 
   /** All errors of the latest validation. */
   readonly errors: Signal<readonly ValidationError[]> = this.state.asReadonly();
@@ -524,6 +526,9 @@ export class FormModelValidation {
 
   private reportTouch(control: AbstractControl): void {
     this.followModel();
+    if (this.clearingFlags) {
+      return; // followModel's own clearing: not the user
+    }
     const entry = this.controls.get(control);
     if (entry && (control.dirty || control.touched)) {
       this.markTouched(entry.propertyName);
@@ -633,9 +638,17 @@ export class FormModelValidation {
     if (previous === undefined) {
       return; // the form's first model: nothing to carry over
     }
-    for (const control of this.controls.keys()) {
-      control.markAsUntouched();
-      control.markAsPristine();
+    // Clearing a flag emits an event, and reportTouch listens to those. A control the user had typed into is still
+    // dirty when its untouched event comes, and would count as touched on the new model, which then showed that
+    // field's error at once. The events still go out, for anything else that follows the controls.
+    this.clearingFlags = true;
+    try {
+      for (const control of this.controls.keys()) {
+        control.markAsUntouched();
+        control.markAsPristine();
+      }
+    } finally {
+      this.clearingFlags = false;
     }
   }
 

@@ -200,7 +200,14 @@ describe('ErrorVisibility when a template-driven form switches to a new model', 
       fixture.componentInstance.booking.set(booking);
       await fixture.whenStable();
     };
-    return { field, leave, switchTo };
+    const type = async (name: string, value: string) => {
+      const input = element(name).nativeElement as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+    };
+    return { field, leave, type, switchTo };
   }
 
   // Regression: Angular keeps a control's touched flag when the form moves on to another model. A field the user had
@@ -214,6 +221,21 @@ describe('ErrorVisibility when a template-driven form switches to a new model', 
 
     expect(messagesOf(field('name').errors())).toEqual(['Name is required']);
     expect(field('name').shownErrors()).toEqual([]);
+  });
+
+  // Regression: clearing the flags emits events, and the form listens to them for touches. A field the user had typed
+  // into was still dirty when its untouched event came, so it counted as touched on the new model ("Save, then New
+  // customer, and the new customer is all red").
+  it('does not count a field typed into on the previous model as touched on the new one', async () => {
+    const { field, type, switchTo } = await switchingFixture();
+    await type('name', 'Bea');
+    await type('city', 'Oslo');
+
+    await switchTo(newBooking());
+
+    expect(messagesOf(field('name').errors())).toEqual(['Name is required']);
+    expect(field('name').shownErrors()).toEqual([]);
+    expect(field('city').shownErrors()).toEqual([]);
   });
 
   it('counts a field left on the new model', async () => {
