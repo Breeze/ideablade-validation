@@ -167,7 +167,7 @@ return <ErrorList errors={result?.validationErrors ?? []} />;
 
 Memoize the store: a new store object restarts validation. `null` validates nothing.
 
-> **In TempHire:** the address and phone lists ([`ResourceAddressList.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/sections/ResourceAddressList.tsx)) call `useEntityStoreValidation()` to show the resource's rules. [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates the scope, so it isn't under the scope's provider: it subscribes to the same shared validation with `useObservable(() => validation.validateEntityStore(), ...)` for its Save button.
+> **In TempHire:** the address and phone lists ([`ResourceAddressList.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/sections/ResourceAddressList.tsx)) call `useEntityStoreValidation()` to show the resource's rules. [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates the scope, so it isn't under the scope's provider: it subscribes to the same shared validation with `useObservable(() => validation.validateEntityStore(), ...)` for its error visibility (`observeEntities`). Its Save button doesn't wait for it: Save is enabled whenever there are changes, and validates the unit of work when clicked, with `validateEntityStoreOneTime` ([`save-handler.ts`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/core/services/save-handler.ts)); with rules broken, it shows every error instead of saving.
 
 ## Lower-level hooks
 
