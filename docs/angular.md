@@ -349,4 +349,13 @@ protected readonly shownErrors = shownErrors;
 // template: @for (e of shownErrors(nameForm.firstName().errors()); track e.kind) { <small>{{ e.message }}</small> }
 ```
 
+So when the screen moves on to another record, such as a new one after a save, reset both first: the visibility takes any new value of the model to be a copy of the same record, and Signal Forms keep `touched()` and `dirty()` on the fields, not the value. Either one left over makes the new record show its errors at once in the fields the user touched on the previous one.
+
+```ts
+newBooking() {
+  this.visibility.reset();                  // another record: start over
+  this.bookingForm().reset(blankBooking()); // clears touched and dirty, and sets the new record
+}
+```
+
 > **In TempHire:** [`resource-mgt.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-mgt.component.ts) provides `provideErrorVisibility({ isNew: breezeIsNew, watchEntityStore: true })` for the resource screen, and calls `revealAll()` when Save finds errors. [`field-errors.directive.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/core/validation/field-errors.directive.ts) shows each field's `shownErrors()` as its `title` and PrimeNG's `[invalid]`. [`resource-address-list.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/sections/resource-address-list.component.ts) filters the "at least one address" message with `injectErrorVisibility()`, so it appears on a save attempt. [`resource-detail.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-detail.component.ts) counts each tab's errors to show in a `computed` with `isShown`, from the same entity store validation, to mark the tabs that have problems, including the ones the user has not opened yet.

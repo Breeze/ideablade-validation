@@ -272,6 +272,34 @@ describe('ErrorVisibility with reactive forms', () => {
   });
 });
 
+describe('ErrorVisibility with reactive forms, moving on to another model', () => {
+  // Regression, as for template-driven forms: the fields typed into on one record counted as touched on the next.
+  for (const switchWith of ['setValue', 'reset'] as const) {
+    it(`does not count a field typed into on the previous model as touched on the new one (${switchWith})`, () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideValidation({ metadata })] });
+      let booking = newBooking();
+      const group = TestBed.inject(FormBuilder).group({ ...booking });
+      const validation = TestBed.inject(FormValidators).validateFormGroup(group, () => ({ entity: booking, entityType: 'Booking' }), undefined, undefined, new ErrorVisibility());
+      for (const [name, value] of [['name', 'Bea'], ['city', 'Oslo']] as const) {
+        const control = group.get(name)!;
+        control.setValue(value); // typed
+        control.markAsDirty();
+        control.markAsTouched(); // and left
+        booking[name] = value;
+      }
+
+      booking = newBooking();
+      group[switchWith]({ ...booking });
+
+      expect(messagesOf(validation.errorsAbout('name'))).toEqual(['Name is required']);
+      expect(validation.shownErrorsAbout('name')).toEqual([]);
+      expect(validation.shownErrorsAbout('city')).toEqual([]);
+      validation.dispose();
+    });
+  }
+});
+
 describe('ErrorVisibility with Signal Forms', () => {
   it('follows the copies Signal Forms makes, and reads its touches', () => {
     TestBed.resetTestingModule();
@@ -294,6 +322,31 @@ describe('ErrorVisibility with Signal Forms', () => {
 
     visibility.revealAll();
     expect(shown(bookingForm.city().errors())).toEqual(['City is required']);
+  });
+
+  // Signal Forms can't tell a copy of the record from another record, and keep touched() and dirty() on the fields, not
+  // the value: moving on takes visibility.reset() and the form's reset(), as docs/angular.md says.
+  it("starts another record clean after visibility.reset() and the form's reset(newRecord)", () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideValidation({ metadata }), provideErrorVisibility()] });
+    const model = signal<Booking>(newBooking());
+    const bookingForm = TestBed.runInInjectionContext(() => form(model, (path) => validateWithMetadata(path, { modelType: 'Booking' })));
+    const visibility = TestBed.inject(ErrorVisibility);
+    const shown = (errors: Parameters<typeof shownErrors>[0]) => messagesOf(shownErrors(errors));
+    for (const [name, value] of [['name', 'Bea'], ['city', 'Oslo']] as const) {
+      bookingForm[name]().value.set(value);
+      bookingForm[name]().markAsDirty();
+      bookingForm[name]().markAsTouched();
+    }
+    expect(shown(bookingForm.name().errors())).toEqual([]);
+
+    visibility.reset();
+    bookingForm().reset(newBooking());
+
+    expect(messagesOf(bookingForm.name().errors())).toEqual(['Name is required']);
+    expect(shown(bookingForm.name().errors())).toEqual([]);
+    expect(shown(bookingForm.city().errors())).toEqual([]);
+    expect(bookingForm.name().touched()).toBe(false);
   });
 });
 

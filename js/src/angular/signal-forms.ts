@@ -43,6 +43,8 @@ export interface ValidateWithMetadataOptions {
   /**
    * Decides which errors to show ({@link ErrorVisibility}): each error then has a `shown()` check, and
    * {@link shownErrors} filters a field's errors with it. The fields' `touched()` and `dirty()` count as touches.
+   * Moving on to another record takes `visibility.reset()` and the form's `reset(newRecord)`: each new value counts as a
+   * copy of the same record, and the fields keep their flags.
    * Default: `inject(ErrorVisibility, { optional: true })`, or none when `service` is passed.
    */
   visibility?: ErrorVisibility | null;
