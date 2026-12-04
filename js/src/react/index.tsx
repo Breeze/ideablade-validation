@@ -186,6 +186,8 @@ const EMPTY: ValidationError[] = [];
  *
  * With an {@link ErrorVisibility}, it reports each validation to it. A model replaced by a copy on every change, as
  * with `useState`, keeps what the visibility knows about it: what changes between renders is taken to be the same model.
+ * So call `visibility.reset()` when the screen moves on to another record, or the new record takes over the previous
+ * one's touched fields.
  */
 export function useValidation(model: unknown, modelType?: string, options: UseValidationOptions = {}): UseValidationResult {
   const service = useValidationService();
