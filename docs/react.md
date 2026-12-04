@@ -98,7 +98,15 @@ const [visibility] = useState(() => new ErrorVisibility({ isNew: breezeIsNew }))
 
 - `useFieldValidation` then returns the errors to show in `errors`, `messages`, `message` and `invalid`, and all of them in `allErrors`. Report touches with its `markTouched`: `onBlur={field.markTouched}`.
 - `useValidation` reports each validation, and returns `shownErrorsFor(property?)` and `markTouched(property)`. Its `visibility` option overrides the provider's; `null` turns it off.
-- A model replaced by a copy on every change, as with `useState`, keeps what the visibility knows about it: a different object between renders of the same hook is taken to be the same model, edited.
+- A model replaced by a copy on every change, as with `useState`, keeps what the visibility knows about it: a different object between renders of the same hook is taken to be the same model, edited. So when the screen moves on to another record, such as a new one after a save, call `visibility.reset()` first, in the same handler that sets the new record: otherwise the new record takes over the fields touched on the previous one, and shows their errors at once.
+
+```tsx
+function newCustomer() {
+  visibility.reset(); // another record: start over
+  setCustomer(blankCustomer());
+}
+```
+
 - For errors shown outside a field, such as a rule about the whole model from `useEntityStoreValidation`, `useShownErrors(model, errors)` returns those to show and re-renders when the visibility changes, so a touch or `revealAll()` shows them. Without a provider (or with `null` as its third argument), it returns all of them. Calling `visibility.shown` from `useErrorVisibility()` in render would not re-render.
 
 ```tsx
@@ -110,7 +118,7 @@ const orderErrors = useShownErrors(order, result?.validationErrors.filter((e) =>
 
 To give such errors a baseline when no form validates their model, report the entity store validation to the visibility: `useEffect(() => { if (result) visibility.observeEntities(result); }, [visibility, result])`.
 
-> **In TempHire:** [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates the visibility with `breezeIsNew`, reports the unit of work's validation to it with `observeEntities`, wraps the detail in an `ErrorVisibilityProvider`, and calls `revealAll()` when Save finds errors. The inputs in [`EntityFields.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/core/validation/EntityFields.tsx) call `markTouched` on change and blur, and [`ResourceAddressList.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/sections/ResourceAddressList.tsx) shows the "at least one address" message with `useShownErrors`. [`ResourceDetail.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceDetail.tsx) counts each tab's errors to show with `isShown` from `useErrorVisibility()`, calling `useErrorVisibilityVersion()` to re-render, to mark the tabs that have problems, including the ones the user has not opened yet.
+> **In TempHire:** [`ResourceMgt.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceMgt.tsx) creates the visibility with `breezeIsNew`, reports the unit of work's validation to it with `observeEntities`, wraps the detail in an `ErrorVisibilityProvider`, calls `revealAll()` when Save finds errors, and calls `reset()` whenever it shows another resource, or the same one reloaded. The inputs in [`EntityFields.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/core/validation/EntityFields.tsx) call `markTouched` on change and blur, and [`ResourceAddressList.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/sections/ResourceAddressList.tsx) shows the "at least one address" message with `useShownErrors`. [`ResourceDetail.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceDetail.tsx) counts each tab's errors to show with `isShown` from `useErrorVisibility()`, calling `useErrorVisibilityVersion()` to re-render, to mark the tabs that have problems, including the ones the user has not opened yet.
 
 ## Scopes: `useValidationScope(entityStore)`
 
