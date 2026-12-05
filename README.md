@@ -113,6 +113,7 @@ var errors = validationService.ValidateModel(customer);
 | [Angular](docs/angular.md) · [React](docs/react.md) · [.NET](docs/dotnet.md) | Integrations |
 | [Integrating your data layer](docs/concepts.md#integrating-your-data-layer) · [Breeze](docs/breeze.md) | Connecting any persistence layer, and the ready-made Breeze integration |
 | [Metadata editor](https://github.com/Breeze/ideablade-validation-editor) | A desktop app for editing the metadata ([below](#metadata-editor)) |
+| [AI assistants](#ai-assistants) | These docs and code for Claude Code and other MCP clients, through [IdeaBlade docs](https://github.com/Breeze/ideablade-docs) |
 
 ## Metadata editor
 
@@ -121,6 +122,10 @@ var errors = validationService.ValidateModel(customer);
 ## Example app: TempHire
 
 [TempHire](https://github.com/Breeze/temphire.angular) is a staffing app that uses this framework end to end, in an [Angular](https://github.com/Breeze/temphire.angular) and a [React](https://github.com/Breeze/temphire.react) version that share one .NET server, [temphire.server](https://github.com/Breeze/temphire.server). Its rules are a JSON metadata file plus the server model's data annotations. The client installs them into Breeze, validates each unit of work continuously and shows the errors in its forms; the server checks every save against the database as it will be after the save. The documentation links to the code that does each part, marked **In TempHire**. Each client's README explains its validation in a section of its own, and the server's README explains how the server checks a save.
+
+## AI assistants
+
+This library is newer than what AI models were trained on, so an assistant asked to use it has nothing to remember and guesses at the API. [IdeaBlade docs](https://github.com/Breeze/ideablade-docs), an MCP server from the same team, gives assistants such as Claude Code this repository's documentation and code instead, along with Breeze 3 and TempHire, which show the library in a real application. A search returns a few short passages, each with its source and a link, so the assistant reads what it needs rather than whole pages or files. You run the server yourself, in one Docker container, and a Claude Code plugin adds the skill that tells Claude to look things up before writing code with the library. The Breeze 3 docs [set it up in three steps](https://breeze.github.io/breeze-client-v3/guide/ai-assistants#set-it-up-with-claude-code).
 
 ## Repository layout
 
