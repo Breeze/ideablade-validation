@@ -9,7 +9,7 @@ import { DataProperty, DataType, EntityType, MetadataStore, Validator } from 'br
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideRuleSources, provideValidation } from '../src/angular/index.js';
-import { type MetadataFormError, validateWithMetadata } from '../src/angular/signal-forms.js';
+import { type MetadataFormError, type ValidateWithMetadataOptions, validateWithMetadata } from '../src/angular/signal-forms.js';
 import { breezeRuleSource } from '../src/breeze/index.js';
 import { asyncValidator } from '../src/index.js';
 
@@ -222,5 +222,45 @@ describe('validateWithMetadata (Signal Forms): rules across fields', () => {
     // Valid only once the re-run has answered.
     await eventually(() => expect(bookingForm().valid()).toBe(true));
     expect(bookingForm.login().errors()).toEqual([]);
+  });
+});
+
+describe('validateWithMetadata (Signal Forms): groups', () => {
+  const grouped = {
+    Order: {
+      properties: {
+        name: { displayName: 'Name', required: true },
+        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+      },
+    },
+  };
+
+  beforeEach(() => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideValidation({ metadata: grouped })] });
+  });
+
+  function createForm(options: Pick<ValidateWithMetadataOptions, 'group' | 'ruleFilter'>) {
+    const model = signal({ name: '', code: '' });
+    return TestBed.runInInjectionContext(() => form(model, (path) => validateWithMetadata(path, { modelType: 'Order', ...options })));
+  }
+  const kinds = (errors: readonly { kind: string }[]) => errors.map((e) => e.kind);
+
+  it('runs every rule without a group', () => {
+    const orderForm = createForm({});
+    expect(kinds(orderForm.name().errors())).toEqual(['required_name']);
+    expect(kinds(orderForm.code().errors())).toEqual(['required_submit_code']);
+  });
+
+  it("runs only the group's rules with a group", () => {
+    const orderForm = createForm({ group: 'submit' });
+    expect(orderForm.name().errors()).toEqual([]);
+    expect(kinds(orderForm.code().errors())).toEqual(['required_submit_code']);
+  });
+
+  it('runs only the rules the rule filter keeps', () => {
+    const orderForm = createForm({ ruleFilter: (v) => !v.group });
+    expect(kinds(orderForm.name().errors())).toEqual(['required_name']);
+    expect(orderForm.code().errors()).toEqual([]);
   });
 });

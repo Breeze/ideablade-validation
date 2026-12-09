@@ -21,7 +21,8 @@ import type { GlobalValidationContext } from '../core/context.js';
 import { ErrorVisibility } from '../core/error-visibility.js';
 import type { ValidatorMetadata } from '../core/metadata.js';
 import type { ValidationError } from '../core/validation-error.js';
-import { ValidationService, type ValidatorPredicate } from '../core/validation-service.js';
+import { bothFilters, inGroup, ruleFilterOf } from '../core/rule-filter.js';
+import { type RuleFilter, ValidationService } from '../core/validation-service.js';
 import { trackVisibility } from './index.js';
 
 export interface ValidateWithMetadataOptions {
@@ -30,12 +31,14 @@ export interface ValidateWithMetadataOptions {
    * (such as `breezeModelType`).
    */
   modelType?: string | ((model: unknown) => string | undefined);
-  /** Validator group; only validators of that group run. Default: validators without a group. */
+  /** Validator group; only the rules of that group run. Default: all rules. */
   group?: string;
   /** Extra context passed to the validators. */
   context?: GlobalValidationContext;
-  /** Further narrows the validators that run. */
-  predicate?: ValidatorPredicate;
+  /** Decides which rules run, within the group if there is one. Default: all rules. */
+  ruleFilter?: RuleFilter;
+  /** @deprecated Renamed to `ruleFilter`, which wins when both are set. */
+  predicate?: RuleFilter;
   /** Debounce for async rules, in ms. Default 300. */
   debounce?: number;
   /** The service to use. Default: `inject(ValidationService)`, so call this in the schema function of `form()`. */
@@ -94,11 +97,10 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
   const visibility = options.visibility !== undefined ? options.visibility : options.service ? null : injectVisibility();
   // Signal Forms replaces the model with a copy on every change: the visibility follows it from copy to copy.
   let previous: unknown;
-  const inGroup = matchGroup(options.group);
-  const predicate: ValidatorPredicate = (v, p) => inGroup(v, p) && (options.predicate?.(v, p) ?? true);
+  const ruleFilter = bothFilters(inGroup(options.group), ruleFilterOf(options));
   // Async validators, and sync ones with an async complete check (such as Breeze's, which may include async rules).
   const isAsync = (v: ValidatorMetadata) => v.async || !!v.getValidator().validateAsync;
-  const asyncPredicate: ValidatorPredicate = (v, p) => isAsync(v) && predicate(v, p);
+  const asyncRuleFilter: RuleFilter = (v, p) => isAsync(v) && ruleFilter(v, p);
 
   const modelTypeOf = (model: unknown): string => {
     const modelType =
@@ -108,7 +110,7 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
     }
     return modelType;
   };
-  const syncErrors = (model: unknown) => service.validateModelSync(model, modelTypeOf(model), { predicate, context: options.context });
+  const syncErrors = (model: unknown) => service.validateModelSync(model, modelTypeOf(model), { ruleFilter, context: options.context });
 
   // A change of the service's entity store (an entity changed in place, or one a rule reads) re-runs the validation, as
   // the form's own value changes do.
@@ -136,14 +138,14 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
   validateAsync(path, {
     params: (ctx) => {
       const model = ctx.value();
-      return model != null && service.hasAsyncValidators(modelTypeOf(model), asyncPredicate) ? { model } : undefined;
+      return model != null && service.hasAsyncValidators(modelTypeOf(model), asyncRuleFilter) ? { model } : undefined;
     },
     debounce: options.debounce ?? 300,
     factory: (params) =>
       resource({
         params: () => params(),
         loader: ({ params: { model }, abortSignal }) =>
-          toPromise(service.validateModelAsync(model, modelTypeOf(model), { predicate: asyncPredicate, context: options.context }), abortSignal),
+          toPromise(service.validateModelAsync(model, modelTypeOf(model), { ruleFilter: asyncRuleFilter, context: options.context }), abortSignal),
       }),
     onSuccess: (errors, ctx) => {
       // A sync validator's async check repeats its sync rules; those errors are already reported by validateTree.
@@ -152,11 +154,6 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
     },
     onError: (error) => ({ kind: 'validationFailed', message: error instanceof Error ? error.message : String(error) }),
   });
-}
-
-/** The same group rule as the other form integrations: no group selects the validators without a group. */
-function matchGroup(group?: string): ValidatorPredicate {
-  return (v) => (!group && !v.group) || (!!group && v.group === group);
 }
 
 /** The {@link ErrorVisibility} provided where the form is created, if any. */

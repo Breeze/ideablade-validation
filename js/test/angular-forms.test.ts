@@ -10,6 +10,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { ValidationFormsDirectives, ValidationService, provideValidation, signalEntityStore } from '../src/angular/index.js';
 import type { ValidationError } from '../src/core/validation-error.js';
+import type { RuleFilter } from '../src/core/validation-service.js';
 import { asyncValidator } from '../src/index.js';
 
 const metadata = {
@@ -45,6 +46,7 @@ class Host {
   // A plain object whose type a custom resolver recognizes.
   tagged = { kind: 'Note', text: '' };
   group: string | undefined = undefined;
+  ruleFilter: RuleFilter | undefined = undefined;
   noModel = { name: '' };
   period: Record<string, unknown> = { start: 1, end: '' };
 }
@@ -53,7 +55,7 @@ const TestHost = Component({
   selector: 'test-host',
   imports: [FormsModule, ValidationFormsDirectives],
   template: `
-    <form [validationModel]="customer" validationModelType="Customer" [validationGroup]="group">
+    <form [validationModel]="customer" validationModelType="Customer" [validationGroup]="group" [validationRuleFilter]="ruleFilter">
       <input name="name" [(ngModel)]="customer['name']" />
       <input name="login" [(ngModel)]="customer['login']" />
       <input name="code" [(ngModel)]="customer['code']" />
@@ -151,8 +153,10 @@ describe('Template-driven forms', () => {
     expect(control('unvalidated').valid).toBe(true);
   });
 
-  it('re-validates when the form inputs change', async () => {
-    expect(control('code').valid).toBe(true);
+  it("runs every rule without a group, and only the group's with one; re-validates when the form inputs change", async () => {
+    // Without a group, grouped rules run too.
+    expect(messages('code')).toEqual(['Code is required']);
+    expect(control('name').valid).toBe(false);
     fixture.componentInstance.group = 'submit';
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
@@ -160,6 +164,15 @@ describe('Template-driven forms', () => {
     expect(messages('code')).toEqual(['Code is required']);
     // Rules without a group don't run for the 'submit' group.
     expect(control('name').valid).toBe(true);
+  });
+
+  it('runs only the rules the form’s rule filter keeps, and re-validates when it changes', async () => {
+    fixture.componentInstance.ruleFilter = (r) => !r.group;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(control('code').valid).toBe(true);
+    expect(messages('name')).toEqual(['Name is required']);
   });
 });
 

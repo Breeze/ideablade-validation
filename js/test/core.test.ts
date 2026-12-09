@@ -227,13 +227,21 @@ describe('ValidationService (sync)', () => {
     expect(errors.map((e) => e.errorMessage).sort()).toEqual(['Employee # is required', 'End must follow start', 'First name is required', 'Missing id']);
   });
 
-  it('filters by group with a predicate', () => {
+  it('filters by group with a rule filter', () => {
     const employee = { ...validPerson, startDate: new Date() };
     expect(service.validateModelSync(employee, 'Employee')).toHaveLength(1); // grouped validators run by default
-    const hireOnly = service.validateModelSync(employee, 'Employee', { predicate: (v) => v.group === 'hire' });
+    const hireOnly = service.validateModelSync(employee, 'Employee', { ruleFilter: (v) => v.group === 'hire' });
     expect(hireOnly.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
-    const noGroups = service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group });
+    const noGroups = service.validateModelSync(employee, 'Employee', { ruleFilter: (v) => !v.group });
     expect(noGroups).toEqual([]);
+  });
+
+  it('still takes the deprecated predicate, and prefers ruleFilter when both are set', async () => {
+    const employee = { ...validPerson, startDate: new Date() };
+    expect(service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group })).toEqual([]);
+    expect(await firstValueFrom(service.validateModelAsync(employee, 'Employee', { predicate: (v) => !v.group }))).toEqual([]);
+    const both = service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group, ruleFilter: (v) => v.group === 'hire' });
+    expect(both.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
   });
 
   it('gives model-level rules with an id a key of their own', () => {

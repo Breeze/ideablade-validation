@@ -34,11 +34,18 @@ import type {
   ValidatorContextProvider,
 } from './context.js';
 import type { ConditionContextResolver, ModelMetadata, PropertyMetadata, ValidationMetadata, ValidatorMetadata } from './metadata.js';
+import { allRules, ruleFilterOf } from './rule-filter.js';
 import type { ValidationError } from './validation-error.js';
 import type { AsyncValidationOutcome, SyncValidationOutcome, Validator } from './validator.js';
 
-/** Decides whether a validator runs. Receives the property metadata for property validators. */
-export type ValidatorPredicate = (validator: ValidatorMetadata, property?: PropertyMetadata) => boolean;
+/**
+ * Decides which rules run: return true to run the rule. A rule is one validator entry in the metadata, with its group,
+ * condition and context; `property` is set for property rules.
+ */
+export type RuleFilter = (rule: ValidatorMetadata, property?: PropertyMetadata) => boolean;
+
+/** @deprecated Renamed to {@link RuleFilter}. */
+export type ValidatorPredicate = RuleFilter;
 
 export interface EntitiesValidationResult {
   entities: EntityInfo[];
@@ -92,8 +99,10 @@ export interface NotifyingEntityStore {
 export type Coalesce = number | false;
 
 export interface ValidationOptions {
-  /** Controls which validators run. */
-  predicate?: ValidatorPredicate;
+  /** Decides which rules run. Default: all of them. */
+  ruleFilter?: RuleFilter;
+  /** @deprecated Renamed to `ruleFilter`, which wins when both are set. */
+  predicate?: RuleFilter;
   /** Values merged into every validator's context. */
   context?: GlobalValidationContext;
   /** Emitting on this observable re-runs entity store validation. */
@@ -166,7 +175,6 @@ export interface ValidationServiceOptions {
   entityStore?: EntityStore;
 }
 
-const all: ValidatorPredicate = () => true;
 
 function flatten(outcomes: readonly SyncValidationOutcome[]): ValidationError[] {
   return outcomes.flatMap((o) => (o == null ? [] : Array.isArray(o) ? o : [o]));
@@ -315,15 +323,15 @@ export class ValidationService {
 
   /**
    * True if validating the model type involves asynchronous work: async validators, or sync validators with a
-   * `validateAsync` check (optionally filtered by a predicate).
+   * `validateAsync` check (optionally only among the rules a filter keeps).
    */
-  hasAsyncValidators(modelType: string, predicate: ValidatorPredicate = all): boolean {
+  hasAsyncValidators(modelType: string, ruleFilter: RuleFilter = allRules): boolean {
     const metadata = this.validationMetadata.getModelMetadata(modelType);
     metadata.checkErrorKeys();
     const isAsync = (v: ValidatorMetadata) => v.async || !!v.getValidator().validateAsync;
     return (
-      metadata.validators.some((v) => isAsync(v) && predicate(v)) ||
-      metadata.properties.some((p) => p.validators.some((v) => isAsync(v) && predicate(v, p)))
+      metadata.validators.some((v) => isAsync(v) && ruleFilter(v)) ||
+      metadata.properties.some((p) => p.validators.some((v) => isAsync(v) && ruleFilter(v, p)))
     );
   }
 
@@ -527,11 +535,11 @@ export class ValidationService {
     }
   }
 
-  /** The validators to run for a model, with their values and contexts. Applies the predicate and conditions. */
+  /** The validators to run for a model, with their values and contexts. Applies the rule filter and conditions. */
   private plan(model: unknown, modelType: string, options?: ValidationOptions, syncOnly = false): Step[] {
     const metadata: ModelMetadata = this.validationMetadata.getModelMetadata(modelType);
     metadata.checkErrorKeys();
-    const predicate = options?.predicate ?? all;
+    const ruleFilter = ruleFilterOf(options) ?? allRules;
     const resolver = options?.conditionContextResolver;
 
     const providedContext = this.contextProviders.reduce<Record<string, unknown>>(
@@ -558,7 +566,7 @@ export class ValidationService {
     };
 
     for (const validatorMetadata of metadata.validators) {
-      if (predicate(validatorMetadata)) {
+      if (ruleFilter(validatorMetadata)) {
         const propertyNames = validatorMetadata.propertyNames;
         add(validatorMetadata, model, {
           ...base,
@@ -570,7 +578,7 @@ export class ValidationService {
 
     for (const property of metadata.properties) {
       for (const validatorMetadata of property.validators) {
-        if (predicate(validatorMetadata, property)) {
+        if (ruleFilter(validatorMetadata, property)) {
           const context = {
             ...base,
             propertyName: property.propertyName,

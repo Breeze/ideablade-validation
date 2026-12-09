@@ -131,11 +131,13 @@ A validator can be a bare name (`"email"`) or an object:
 { "group": "submit", "validators": ["required", { "name": "range", "context": { "minValue": 1 } }] }
 ```
 
-Grouped validators run by default. To select groups, pass a predicate:
+Grouped validators run by default, in the service and in the form integrations. To select groups, pass a rule filter:
 
 ```ts
-service.validateModelSync(order, 'Order', { predicate: (v) => !v.group || v.group === 'submit' });
+service.validateModelSync(order, 'Order', { ruleFilter: (r) => !r.group || r.group === 'submit' });
 ```
+
+The form integrations also take a `group` (`validationGroup` on Angular's template-driven forms): only that group's validators run, not those without a group. To run both, pass the rule filter above instead: every form integration takes one (`validationRuleFilter` on template-driven forms).
 
 The group becomes part of the error key: `required_submit_quantity`.
 
@@ -199,7 +201,7 @@ Either one is enough. When both know the property, you get the rules of both: fi
 - **Inherited:** the referenced property's validators, with their groups and conditions, and its `displayName`.
 - **Not inherited:** the referenced *model's* other properties and its model-level validators. That's the difference from `extends`, which brings in every rule of `Person`, including rules for fields the view model doesn't have.
 - **Your own settings go on top.** Anything else in the entry is added after the inherited rules: more `validators`, groups, async validators. A `displayName` replaces the inherited one. A `required`, `minLength` or `maxLength` shorthand replaces an inherited shorthand from the metadata. A rule that comes from a rule source stays, though, so a `maxLength` stricter than Breeze's adds a second check.
-- **You can only add, not remove.** To skip an inherited rule for a particular validation, filter it out with a `predicate`.
+- **You can only add, not remove.** To skip an inherited rule for a particular validation, filter it out with a `ruleFilter`.
 - **Conditions and expressions** that come with the inherited rules run against *this* model. A rule that reads `model.x` sees this model's `x`, or `undefined` if it has none.
 - **Errors:** a reference that neither the metadata nor any rule source knows, and a circular chain, both throw a `ValidationConfigurationError` when the property is first validated.
 
