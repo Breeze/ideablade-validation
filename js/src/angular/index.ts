@@ -55,13 +55,14 @@ import type { ValidationError } from '../core/validation-error.js';
 import {
   type ModelTypeResolver,
   type ModelValidationState,
+  type RuleFilter,
   type EntityStore,
   type NotifyingEntityStore,
   type ValidationOptions,
   ValidationService,
   type ValidationServiceOptions,
-  type ValidatorPredicate,
 } from '../core/validation-service.js';
+import { bothFilters, inGroup } from '../core/rule-filter.js';
 import type { ValidatorFactory } from '../core/validator.js';
 import type { ExpressionEvaluator } from '../expressions/index.js';
 import { defaultValidators } from '../validators/default-validators.js';
@@ -396,15 +397,28 @@ export function injectFormValidators(): FormValidators {
   return inject(FormValidators);
 }
 
-const matchGroup = (group?: string): ValidatorPredicate => (v) => (!group && !v.group) || (!!group && v.group === group);
+/**
+ * Which rules a reactive form or control runs: a validator group, or a group and a rule filter. A string is a group.
+ * Without either, all rules run.
+ */
+export type FormRules = string | { group?: string; ruleFilter?: RuleFilter };
+
+/** The group and rule filter of {@link FormRules}. */
+function formRulesOf(rules: FormRules | undefined): { group?: string; ruleFilter?: RuleFilter } {
+  return typeof rules === 'string' ? { group: rules } : { group: rules?.group, ruleFilter: rules?.ruleFilter };
+}
+
+/** The rules a form runs: its group's (all without one), narrowed by its rule filter. */
+function filterOf(rules: { group?: string; ruleFilter?: RuleFilter }): RuleFilter {
+  return bothFilters(inGroup(rules.group), rules.ruleFilter);
+}
 
 /**
  * The async rules about a property: its own, and model-level ones that name it. A control's async validator runs only
  * these; Angular runs the sync ones through the sync validator.
  */
-function asyncRulesAbout(propertyName: string, group?: string): ValidatorPredicate {
-  const predicate = matchGroup(group);
-  return (v, p) => v.async && predicate(v, p) && (p ? p.propertyName === propertyName : !!v.propertyNames?.includes(propertyName));
+function asyncRulesAbout(propertyName: string, ruleFilter: RuleFilter): RuleFilter {
+  return (v, p) => v.async && ruleFilter(v, p) && (p ? p.propertyName === propertyName : !!v.propertyNames?.includes(propertyName));
 }
 
 function errorsToMap(errors: readonly ValidationError[]): ValidationErrors | null {
@@ -430,10 +444,13 @@ function sameValues(a: readonly unknown[], b: readonly unknown[]): boolean {
   return a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 }
 
-/** What a {@link FormModelValidation} validates: the model and its type, and the group and context to use. */
+/** What a {@link FormModelValidation} validates: the model and its type, and the group, rule filter and context to use. */
 export interface FormModelTarget {
   info: EntityInfo;
+  /** Only the rules of this group run. Default: all rules. */
   group?: string;
+  /** Decides which rules run, within the group if there is one. Default: all rules. */
+  ruleFilter?: RuleFilter;
   context?: GlobalValidationContext;
 }
 
@@ -559,8 +576,8 @@ export class FormModelValidation {
     if (!target || target.info.entity == null) {
       return of(null);
     }
-    const { info, group, context } = target;
-    const asyncRules = asyncRulesAbout(propertyName, group);
+    const { info, context } = target;
+    const asyncRules = asyncRulesAbout(propertyName, filterOf(target));
     if (!this.validationService.hasAsyncValidators(info.entityType, asyncRules)) {
       return of(null);
     }
@@ -568,7 +585,7 @@ export class FormModelValidation {
     return timer(debounceMs).pipe(
       switchMap(() =>
         this.validationService.validateModelAsync(model, info.entityType, {
-          predicate: asyncRules,
+          ruleFilter: asyncRules,
           context: { ...context, originalModel: info.entity },
         }),
       ),
@@ -586,15 +603,15 @@ export class FormModelValidation {
     if (!target || target.info.entity == null) {
       return [];
     }
-    const { info, group, context } = target;
+    const { info, group, ruleFilter, context } = target;
     this.watch();
     const entries = this.entries(control);
-    const values = [info.entity, info.entityType, group, context, ...entries.flat()];
+    const values = [info.entity, info.entityType, group, ruleFilter, context, ...entries.flat()];
     if (this.last && sameValues(this.last.values, values)) {
       return this.last.errors;
     }
     const errors = this.validationService.validateModelSync(withValues(info.entity, entries), info.entityType, {
-      predicate: matchGroup(group),
+      ruleFilter: filterOf(target),
       context: { ...context, originalModel: info.entity },
     });
     this.last = { values, errors };
@@ -610,12 +627,13 @@ export class FormModelValidation {
    * form switches to another model, the controls still hold the old one's values, and those must not become the new
    * model's baseline. Errors the controls' values cause are then new to the visibility, so they show, as they should.
    */
-  private observeModel({ info, group, context }: FormModelTarget): void {
+  private observeModel(target: FormModelTarget): void {
     if (!this.visibility) {
       return;
     }
+    const { info, context } = target;
     const errors = this.validationService.validateModelSync(info.entity, info.entityType, {
-      predicate: matchGroup(group),
+      ruleFilter: filterOf(target),
       context: { ...context, originalModel: info.entity },
     });
     this.visibility.observe(info.entity, errors);
@@ -718,15 +736,18 @@ export class FormValidators {
    * Async rules about a control's property run as its async validator, debounced, on the model with all the group's
    * current values too ({@link FormModelValidation.asyncErrorsFor}). Angular runs them once the control's sync rules
    * pass, and again when another control changes, as it re-checks the others.
+   *
+   * `rules` picks the rules that run: a group, or `{ group, ruleFilter }`. Default: all rules.
    */
   validateFormGroup(
     formGroup: FormGroup,
     modelInfoFn: () => EntityInfo,
-    group?: string,
+    rules?: FormRules,
     context?: GlobalValidationContext,
     visibility?: ErrorVisibility | null,
   ): FormModelValidation {
-    const validation = new FormModelValidation(this.validationService, () => ({ info: modelInfoFn(), group, context }), undefined, visibility);
+    const selected = formRulesOf(rules);
+    const validation = new FormModelValidation(this.validationService, () => ({ info: modelInfoFn(), ...selected, context }), undefined, visibility);
     for (const [propertyName, control] of Object.entries(formGroup.controls)) {
       validation.register(control, propertyName);
       control.addValidators((c) => validation.errorsFor(c, propertyName));
@@ -738,12 +759,15 @@ export class FormValidators {
     return validation;
   }
 
-  /** `[value, syncValidators, asyncValidators]` tuple for `FormBuilder.group`. */
-  formControl(value: unknown, modelInfoFn: () => EntityInfo, propertyName: string, group?: string, context?: GlobalValidationContext): [unknown, ValidatorFn[], AsyncValidatorFn[]] {
+  /**
+   * `[value, syncValidators, asyncValidators]` tuple for `FormBuilder.group`. `rules` picks the rules that run: a
+   * group, or `{ group, ruleFilter }`. Default: all rules.
+   */
+  formControl(value: unknown, modelInfoFn: () => EntityInfo, propertyName: string, rules?: FormRules, context?: GlobalValidationContext): [unknown, ValidatorFn[], AsyncValidatorFn[]] {
     return [
       value,
-      [this.createSyncValidatorFn(modelInfoFn, propertyName, group, context)],
-      [this.createAsyncValidatorFn(modelInfoFn, propertyName, group, context)],
+      [this.createSyncValidatorFn(modelInfoFn, propertyName, rules, context)],
+      [this.createAsyncValidatorFn(modelInfoFn, propertyName, rules, context)],
     ];
   }
 
@@ -752,12 +776,12 @@ export class FormValidators {
    * and reports the errors about the property, model-level rules naming it included. For a group of controls that
    * depend on each other, use {@link validateFormGroup}.
    */
-  createSyncValidatorFn(modelInfoFn: () => EntityInfo, propertyName: string, group?: string, context?: GlobalValidationContext): ValidatorFn {
-    const predicate = matchGroup(group);
+  createSyncValidatorFn(modelInfoFn: () => EntityInfo, propertyName: string, rules?: FormRules, context?: GlobalValidationContext): ValidatorFn {
+    const ruleFilter = filterOf(formRulesOf(rules));
     return (control: AbstractControl): ValidationErrors | null => {
       const { entity, entityType } = modelInfoFn();
       const errors = this.validationService.validateModelSync(withValues(entity, [[propertyName, control.value]]), entityType, {
-        predicate,
+        ruleFilter,
         context: { ...context, originalModel: entity },
       });
       return errorsToMap(errors.filter((e) => e.isFor(propertyName)));
@@ -768,11 +792,11 @@ export class FormValidators {
   createAsyncValidatorFn(
     modelInfoFn: () => EntityInfo,
     propertyName: string,
-    group?: string,
+    rules?: FormRules,
     context?: GlobalValidationContext,
     debounceMs = 300,
   ): AsyncValidatorFn {
-    const asyncRules = asyncRulesAbout(propertyName, group);
+    const asyncRules = asyncRulesAbout(propertyName, filterOf(formRulesOf(rules)));
     return (control: AbstractControl): Observable<ValidationErrors | null> => {
       const { entity, entityType } = modelInfoFn();
       if (!this.validationService.hasAsyncValidators(entityType, asyncRules)) {
@@ -781,7 +805,7 @@ export class FormValidators {
       return timer(debounceMs).pipe(
         switchMap(() =>
           this.validationService.validateModelAsync(withValues(entity, [[propertyName, control.value]]), entityType, {
-            predicate: asyncRules,
+            ruleFilter: asyncRules,
             context: { ...context, originalModel: entity },
           }),
         ),
@@ -802,7 +826,7 @@ export class FormValidators {
 // only satisfy the facade typings, which omit `minVersion`; the emitted JS is the plain literal call the linker expects.
 
 /**
- * Sets the model, model type, group and context for every `ngModel` in a template-driven form, so the fields
+ * Sets the model, model type, group, rule filter and context for every `ngModel` in a template-driven form, so the fields
  * don't have to repeat them, and validates the model once for all of them ({@link FormModelValidation}): a change in
  * one field re-validates the others. Any element with `ngForm` can be one, such as one card of a list.
  *
@@ -818,8 +842,10 @@ export class ValidationFormDirective implements OnChanges {
   readonly validationModel = input<unknown>();
   /** The model type. Optional when a model type resolver (such as `breezeModelType`) recognizes the model. */
   readonly validationModelType = input<string>();
-  /** Validator group; only validators of that group run (default: validators without a group). */
+  /** Validator group; only the rules of that group run. Default: all rules. */
   readonly validationGroup = input<string>();
+  /** Decides which rules run, within the group if there is one. Default: all rules. */
+  readonly validationRuleFilter = input<RuleFilter>();
   /** Extra context passed to the validators. */
   readonly validationContext = input<GlobalValidationContext>();
 
@@ -830,7 +856,15 @@ export class ValidationFormDirective implements OnChanges {
   /** The form's validation: all its errors, the model-level ones, and `revalidate()`. */
   readonly validation = new FormModelValidation(
     this.validationService,
-    () => targetOf(this.validationService, this.validationModel(), this.validationModelType(), this.validationGroup(), this.validationContext()),
+    () =>
+      targetOf(
+        this.validationService,
+        this.validationModel(),
+        this.validationModelType(),
+        this.validationGroup(),
+        this.validationRuleFilter(),
+        this.validationContext(),
+      ),
     () => this.changeDetector.markForCheck(),
     this.visibility,
   );
@@ -871,6 +905,7 @@ export class ValidationFormDirective implements OnChanges {
       validationModel: { alias: 'validationModel'; required: false; isSignal: true };
       validationModelType: { alias: 'validationModelType'; required: false; isSignal: true };
       validationGroup: { alias: 'validationGroup'; required: false; isSignal: true };
+      validationRuleFilter: { alias: 'validationRuleFilter'; required: false; isSignal: true };
       validationContext: { alias: 'validationContext'; required: false; isSignal: true };
     },
     {},
@@ -888,6 +923,13 @@ export class ValidationFormDirective implements OnChanges {
       validationModel: { classPropertyName: 'validationModel', publicName: 'validationModel', isSignal: true, isRequired: false, transformFunction: null },
       validationModelType: { classPropertyName: 'validationModelType', publicName: 'validationModelType', isSignal: true, isRequired: false, transformFunction: null },
       validationGroup: { classPropertyName: 'validationGroup', publicName: 'validationGroup', isSignal: true, isRequired: false, transformFunction: null },
+      validationRuleFilter: {
+        classPropertyName: 'validationRuleFilter',
+        publicName: 'validationRuleFilter',
+        isSignal: true,
+        isRequired: false,
+        transformFunction: null,
+      },
       validationContext: { classPropertyName: 'validationContext', publicName: 'validationContext', isSignal: true, isRequired: false, transformFunction: null },
     },
     exportAs: ['validationForm'],
@@ -902,6 +944,7 @@ function targetOf(
   model: unknown,
   modelType: string | undefined,
   group: string | undefined,
+  ruleFilter: RuleFilter | undefined,
   context: GlobalValidationContext | undefined,
 ): FormModelTarget | null {
   if (model == null) {
@@ -911,14 +954,14 @@ function targetOf(
   if (!entityType) {
     throw new Error('Cannot validate the form: set validationModelType, or register a model type resolver that recognizes the model.');
   }
-  return { info: { entity: model, entityType }, group, context };
+  return { info: { entity: model, entityType }, group, ruleFilter, context };
 }
 
 /**
  * Validates an `ngModel` with the metadata rules: sync rules as an Angular validator, async rules as an async
  * validator. It applies to every `[ngModel]` once imported, and does nothing until a model is known.
  *
- * - The model, model type, group and context come from the enclosing {@link ValidationFormDirective}. A field that
+ * - The model, model type, group, rule filter and context come from the enclosing {@link ValidationFormDirective}. A field that
  *   sets any of them itself is validated on its own.
  * - The property defaults to the control's `name`; set `validationPropertyName` when they differ.
  * - The control's errors are those about its property: its rules, and model-level rules that name it
@@ -948,6 +991,8 @@ export class ValidationFieldDirective implements Validator, OnChanges {
   readonly validationPropertyName = input<string>();
   /** Validator group; defaults to the form's. */
   readonly validationGroup = input<string>();
+  /** Rule filter; defaults to the form's. */
+  readonly validationRuleFilter = input<RuleFilter>();
   /** Extra context passed to the validators; defaults to the form's. */
   readonly validationContext = input<GlobalValidationContext>();
   /** The control's name (also an `NgModel` input). */
@@ -1023,7 +1068,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
     return this.validationPropertyName() ?? this.name();
   }
 
-  /** The form's validation, or the field's own when it sets its model, type, group or context itself, or has no form. */
+  /** The form's validation, or the field's own when it sets its model, type, group, rule filter or context itself, or has no form. */
   private validation(): FormModelValidation | undefined {
     if (!this.propertyName()) {
       return undefined;
@@ -1032,6 +1077,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
       this.validationModel() !== undefined ||
       this.validationModelType() !== undefined ||
       this.validationGroup() !== undefined ||
+      this.validationRuleFilter() !== undefined ||
       this.validationContext() !== undefined;
     if (this.form && !ownSettings) {
       return this.form.validation;
@@ -1045,6 +1091,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
       this.validationModel() ?? this.form?.validationModel(),
       this.validationModelType() ?? (this.validationModel() !== undefined ? undefined : this.form?.validationModelType()),
       this.validationGroup() ?? this.form?.validationGroup(),
+      this.validationRuleFilter() ?? this.form?.validationRuleFilter(),
       this.validationContext() ?? this.form?.validationContext(),
     );
   }
@@ -1067,6 +1114,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
       validationModelType: { alias: 'validationModelType'; required: false; isSignal: true };
       validationPropertyName: { alias: 'validationPropertyName'; required: false; isSignal: true };
       validationGroup: { alias: 'validationGroup'; required: false; isSignal: true };
+      validationRuleFilter: { alias: 'validationRuleFilter'; required: false; isSignal: true };
       validationContext: { alias: 'validationContext'; required: false; isSignal: true };
       name: { alias: 'name'; required: false; isSignal: true };
     },
@@ -1086,6 +1134,13 @@ export class ValidationFieldDirective implements Validator, OnChanges {
       validationModelType: { classPropertyName: 'validationModelType', publicName: 'validationModelType', isSignal: true, isRequired: false, transformFunction: null },
       validationPropertyName: { classPropertyName: 'validationPropertyName', publicName: 'validationPropertyName', isSignal: true, isRequired: false, transformFunction: null },
       validationGroup: { classPropertyName: 'validationGroup', publicName: 'validationGroup', isSignal: true, isRequired: false, transformFunction: null },
+      validationRuleFilter: {
+        classPropertyName: 'validationRuleFilter',
+        publicName: 'validationRuleFilter',
+        isSignal: true,
+        isRequired: false,
+        transformFunction: null,
+      },
       validationContext: { classPropertyName: 'validationContext', publicName: 'validationContext', isSignal: true, isRequired: false, transformFunction: null },
       name: { classPropertyName: 'name', publicName: 'name', isSignal: true, isRequired: false, transformFunction: null },
     },

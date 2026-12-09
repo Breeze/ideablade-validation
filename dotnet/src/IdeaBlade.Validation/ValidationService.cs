@@ -10,14 +10,37 @@ using IdeaBlade.Validation.Metadata;
 
 namespace IdeaBlade.Validation
 {
-    /// <summary>Decides whether a validator runs. Receives the property metadata for property validators.</summary>
+    /// <summary>
+    /// Decides which rules run: return true to run the rule. A rule is one validator entry in the metadata, with its
+    /// group, condition and context; <paramref name="property"/> is set for property rules.
+    /// </summary>
+    public delegate bool RuleFilter(ValidatorMetadata rule, PropertyMetadata? property = null);
+
+    /// <summary>Renamed to <see cref="IdeaBlade.Validation.RuleFilter"/>.</summary>
+    [Obsolete("Renamed to RuleFilter.")]
     public delegate bool ValidatorPredicate(ValidatorMetadata validator, PropertyMetadata? property = null);
 
     /// <summary>Per-call validation options.</summary>
     public sealed class ValidationOptions
     {
-        /// <summary>Controls which validators run.</summary>
+        /// <summary>Decides which rules run. Default: all of them.</summary>
+        public RuleFilter? RuleFilter { get; set; }
+#pragma warning disable CS0618 // The obsolete ValidatorPredicate, for the obsolete Predicate.
+        /// <summary>Renamed to <see cref="RuleFilter"/>, which wins when both are set.</summary>
+        [Obsolete("Renamed to RuleFilter, which wins when both are set.")]
         public ValidatorPredicate? Predicate { get; set; }
+
+        /// <summary><see cref="RuleFilter"/>, else the obsolete <see cref="Predicate"/>.</summary>
+        internal RuleFilter? EffectiveRuleFilter
+        {
+            get
+            {
+                if (RuleFilter != null) return RuleFilter;
+                var predicate = Predicate;
+                return predicate == null ? null : (v, p) => predicate(v, p);
+            }
+        }
+#pragma warning restore CS0618
         /// <summary>Values merged into every validator's context.</summary>
         public IDictionary<string, object?>? Context { get; set; }
         /// <summary>Substitutes the context used to evaluate validator conditions.</summary>
@@ -222,7 +245,7 @@ namespace IdeaBlade.Validation
 
             var opts = new ValidationOptions
             {
-                Predicate = options?.Predicate,
+                RuleFilter = options?.EffectiveRuleFilter,
                 Context = options?.Context,
                 ConditionContextResolver = options?.ConditionContextResolver,
                 ExpressionScope = options?.ExpressionScope,
@@ -240,10 +263,10 @@ namespace IdeaBlade.Validation
         public Task<IReadOnlyList<ValidationError>> ValidateEntitiesAsync(IEnumerable<object> entities, ValidationOptions? options = null, CancellationToken cancellationToken = default) =>
             ValidateEntitiesAsync(new ValidationEntityStore(entities), options, cancellationToken);
 
-        /// <summary>True if the model type has asynchronous validators.</summary>
-        public bool HasAsyncValidators(string modelType, ValidatorPredicate? predicate = null)
+        /// <summary>True if the model type has asynchronous validators (only among the rules a filter keeps, if given).</summary>
+        public bool HasAsyncValidators(string modelType, RuleFilter? ruleFilter = null)
         {
-            var p = predicate ?? ((v, prop) => true);
+            var p = ruleFilter ?? ((v, prop) => true);
             var metadata = ValidationMetadata.GetModelMetadata(modelType);
             metadata.CheckErrorKeys();
             return metadata.Validators.Any(v => v.IsAsync && p(v)) || metadata.Properties.Any(prop => prop.Validators.Any(v => v.IsAsync && p(v, prop)));
@@ -279,7 +302,7 @@ namespace IdeaBlade.Validation
         {
             var metadata = ValidationMetadata.GetModelMetadata(modelType);
             metadata.CheckErrorKeys();
-            var predicate = options?.Predicate ?? ((v, p) => true);
+            var ruleFilter = options?.EffectiveRuleFilter ?? ((v, p) => true);
             var resolver = options?.ConditionContextResolver;
 
             var baseContext = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -321,7 +344,7 @@ namespace IdeaBlade.Validation
             var planned = new List<PlannedValidation>();
             foreach (var validator in metadata.Validators)
             {
-                if (validator.IsAsync != isAsync || !predicate(validator)) continue;
+                if (validator.IsAsync != isAsync || !ruleFilter(validator)) continue;
                 var ctx = CreateContext(validator, null);
                 if (validator.EvalCondition(ctx, resolver)) planned.Add(new PlannedValidation(validator.GetValidator(), model, ctx));
             }
@@ -329,7 +352,7 @@ namespace IdeaBlade.Validation
             {
                 foreach (var validator in property.Validators)
                 {
-                    if (validator.IsAsync != isAsync || !predicate(validator, property)) continue;
+                    if (validator.IsAsync != isAsync || !ruleFilter(validator, property)) continue;
                     var ctx = CreateContext(validator, property);
                     if (validator.EvalCondition(ctx, resolver)) planned.Add(new PlannedValidation(validator.GetValidator(), property.GetValue(model, _options.NamingConvention), ctx));
                 }

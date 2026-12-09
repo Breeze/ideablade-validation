@@ -94,9 +94,23 @@ public class ValidationServiceTests
         var service = CreateService();
         var employee = new Employee();
         Assert.Single(service.ValidateModel(employee));
-        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { Predicate = (v, p) => v.Group == "hire" })).Key);
-        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { Predicate = (v, p) => v.Group == null }));
+        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { RuleFilter = (v, p) => v.Group == "hire" })).Key);
+        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { RuleFilter = (v, p) => v.Group == null }));
     }
+
+#pragma warning disable CS0618 // The obsolete Predicate.
+    [Fact]
+    public async Task ObsoletePredicateStillFiltersAndRuleFilterWins()
+    {
+        var service = CreateService();
+        var employee = new Employee();
+        var noGroups = new ValidationOptions { Predicate = (v, p) => v.Group == null };
+        Assert.Empty(service.ValidateModel(employee, noGroups));
+        Assert.Empty(await service.ValidateEntitiesAsync(new object[] { employee }, noGroups, TestContext.Current.CancellationToken));
+        var both = new ValidationOptions { Predicate = (v, p) => v.Group == null, RuleFilter = (v, p) => v.Group == "hire" };
+        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, both)).Key);
+    }
+#pragma warning restore CS0618
 
     [Fact]
     public void UnknownValidatorIsConfigurationError()

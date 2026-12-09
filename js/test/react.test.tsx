@@ -81,13 +81,49 @@ describe('useValidation', () => {
   });
 });
 
+describe('useValidation: groups', () => {
+  const grouped = {
+    Order: {
+      properties: {
+        name: { displayName: 'Name', required: true },
+        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+      },
+    },
+  };
+  const order = { name: '', code: '' };
+  const keys = (errors: readonly { key: string }[]) => errors.map((e) => e.key);
+
+  function renderOrder(options: Parameters<typeof useValidation>[2] = {}) {
+    const service = createValidationService({ metadata: grouped });
+    const wrapper = ({ children }: { children: ReactNode }) => <ValidationProvider service={service}>{children}</ValidationProvider>;
+    return renderHook(({ group }) => useValidation(order, 'Order', { ...options, group }), { wrapper, initialProps: { group: options.group } });
+  }
+
+  it('runs every rule without a group', () => {
+    const { result } = renderOrder();
+    expect(keys(result.current.errors)).toEqual(['required_name', 'required_submit_code']);
+  });
+
+  it("runs only the group's rules with a group, and re-validates when the group changes", () => {
+    const { result, rerender } = renderOrder({ group: 'submit' });
+    expect(keys(result.current.errors)).toEqual(['required_submit_code']);
+    rerender({ group: undefined });
+    expect(keys(result.current.errors)).toEqual(['required_name', 'required_submit_code']);
+  });
+
+  it('narrows the group further with a rule filter', () => {
+    const { result } = renderOrder({ group: 'submit', ruleFilter: (v) => v.name !== 'required' });
+    expect(result.current.errors).toEqual([]);
+  });
+});
+
 describe('useEntityStoreValidation', () => {
   it('tracks entity store validation results', async () => {
     const service = makeService();
     const entities$ = new Subject<{ entityType: string; entity: unknown }[]>();
     const store = { entities$ };
     const wrapper = ({ children }: { children: ReactNode }) => <ValidationProvider service={service}>{children}</ValidationProvider>;
-    const { result } = renderHook(() => useEntityStoreValidation(store, { predicate: (v) => !v.async }), { wrapper });
+    const { result } = renderHook(() => useEntityStoreValidation(store, { ruleFilter: (v) => !v.async }), { wrapper });
     expect(result.current).toBeUndefined();
     act(() => entities$.next([{ entityType: 'User', entity: { name: '' } }]));
     await waitFor(() => expect(result.current?.validationErrors).toHaveLength(1));

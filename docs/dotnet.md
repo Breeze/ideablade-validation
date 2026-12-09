@@ -65,10 +65,10 @@ public class OrdersController(ValidationService validation) : ControllerBase
 | `ValidateModel(model[, modelType], options)` | Sync validators only. Returns `IReadOnlyList<ValidationError>`, empty when valid. |
 | `ValidateModelAsync(model[, modelType], options, ct)` | **Sync and async** validators, as in TS. Subject to `AsyncTimeout`: on timeout the async validators count as valid and the sync errors are returned. |
 | `ValidateEntitiesAsync(IValidationEntityStore \| IEnumerable<object>, options, ct)` | Validates a set of entities, such as a save bundle. Honors model `condition`s. Expressions get `store(type)` and `findEntity(id, type)`. |
-| `HasAsyncValidators(modelType, predicate)` | |
+| `HasAsyncValidators(modelType, ruleFilter)` | |
 | `event ModelValidated` | Raised after each model validation |
 
-`ValidationOptions` has `Predicate`, `Context`, `ConditionContextResolver`, `Store`, and `ExpressionScope`, the same meanings as in TS ([concepts.md](concepts.md)).
+`ValidationOptions` has `RuleFilter`, `Context`, `ConditionContextResolver`, `Store`, and `ExpressionScope`, the same meanings as in TS ([concepts.md](concepts.md)). `Predicate` is the obsolete old name of `RuleFilter`.
 
 `ValidationError` has `Key`, `Id`, `PropertyNames` (the properties it is about, as the model names them: a property rule's property, or those a model-level rule names in `propertyNames`), `MetadataPropertyNames` (the same, as the metadata names them), `IsFor(propertyName)`, `Value`, `ErrorMessage`, `GetErrorMessage(displayName)` and `Context`. `errors.HasErrors()` and `errors.Success()` are extension methods.
 

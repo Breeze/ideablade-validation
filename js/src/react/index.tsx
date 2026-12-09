@@ -25,6 +25,7 @@ import {
 import type { Observable } from 'rxjs';
 
 import type { ErrorVisibility } from '../core/error-visibility.js';
+import { bothFilters, inGroup, ruleFilterOf } from '../core/rule-filter.js';
 import type { ValidationError } from '../core/validation-error.js';
 import type { EntitiesValidationResult, EntityStore, ValidationOptions, ValidationService } from '../core/validation-service.js';
 import { type CreateValidationServiceOptions, createValidationService } from '../index.js';
@@ -137,6 +138,8 @@ function useVisibilityVersion(visibility: ErrorVisibility | null): number {
 }
 
 export interface UseValidationOptions extends ValidationOptions {
+  /** Validator group; only the rules of that group run. Default: all rules. `ruleFilter` narrows them further. */
+  group?: string;
   /** Run asynchronous validators. Default true. */
   async?: boolean;
   /**
@@ -197,7 +200,7 @@ export function useValidation(model: unknown, modelType?: string, options: UseVa
   }
   modelType = type ?? '';
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  optionsRef.current = withGroup(options);
   const contextVisibility = useErrorVisibility();
   const visibility = options.visibility !== undefined ? options.visibility : contextVisibility;
   const visibilityVersion = useVisibilityVersion(visibility);
@@ -209,7 +212,7 @@ export function useValidation(model: unknown, modelType?: string, options: UseVa
   }
   const [version, setVersion] = useState(0);
   const revalidate = useCallback(() => setVersion((v) => v + 1), []);
-  const deps = [service, model, modelType, version, options.disabled, ...(options.deps ?? [])];
+  const deps = [service, model, modelType, version, options.disabled, options.group, ...(options.deps ?? [])];
 
   // Changes made outside the component, such as an entity changed in place: the service's entity store reports them.
   useEffect(() => {
@@ -223,7 +226,7 @@ export function useValidation(model: unknown, modelType?: string, options: UseVa
     deps,
   );
 
-  const runAsync = !options.disabled && model != null && (options.async ?? true) && service.hasAsyncValidators(modelType, options.predicate);
+  const runAsync = !options.disabled && model != null && (options.async ?? true) && service.hasAsyncValidators(modelType, optionsRef.current.ruleFilter);
   const [asyncState, setAsyncState] = useState<{ errors: ValidationError[]; pending: boolean; token: unknown }>({ errors: EMPTY, pending: false, token: null });
   const token = useMemo(() => ({}), deps); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -266,6 +269,11 @@ export function useValidation(model: unknown, modelType?: string, options: UseVa
     // visibilityVersion: what the visibility shows changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errors, pending, revalidate, visibility, model, visibilityVersion]);
+}
+
+/** The options with the group folded into the rule filter, as the service takes them. */
+function withGroup(options: UseValidationOptions): UseValidationOptions {
+  return { ...options, ruleFilter: bothFilters(inGroup(options.group), ruleFilterOf(options)) };
 }
 
 const ValidationFormContext = createContext<UseValidationResult | null>(null);

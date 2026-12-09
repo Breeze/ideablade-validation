@@ -26,10 +26,12 @@ import { type Observable, defer, firstValueFrom } from 'rxjs';
 import type { EntityInfo, ValidationContext, ValidationContextBase, ValidatorFunctionContext } from '../core/context.js';
 import { createEntityStore } from '../core/entity-store.js';
 import type { RuleSource, ValidatorMetadata } from '../core/metadata.js';
+import { allRules, ruleFilterOf } from '../core/rule-filter.js';
 import { ValidationError, getPath } from '../core/validation-error.js';
 import type {
   ModelTypeResolver,
   NotifyingEntityStore,
+  RuleFilter,
   ValidationOptions,
   ValidationService,
 } from '../core/validation-service.js';
@@ -294,7 +296,7 @@ function isRunning(entity: Entity): boolean {
 export interface InstallBreezeValidatorsOptions {
   /** Entity type short names to install on. Default: every entity type that has metadata or global validators. */
   entityTypes?: string[];
-  /** Options passed to each validation (predicate, context, ...). */
+  /** Options passed to each validation (ruleFilter, context, ...). */
   validationOptions?: ValidationOptions;
   /** Also install async validators (run by Breeze on save and validateEntityAsync). Default true. */
   includeAsync?: boolean;
@@ -329,14 +331,14 @@ export function installBreezeValidators(
     const modelType = entityType.shortName;
     const modelMetadata = service.validationMetadata.getModelMetadata(modelType);
     const notBreeze = (v: ValidatorMetadata) => v.name !== 'breeze';
-    const userPredicate = options.validationOptions?.predicate ?? (() => true);
+    const userFilter = ruleFilterOf(options.validationOptions) ?? allRules;
 
-    const run = (entity: Entity, predicate: ValidationOptions['predicate'], async: boolean): Promise<ValidationError[]> | ValidationError[] => {
+    const run = (entity: Entity, ruleFilter: RuleFilter, async: boolean): Promise<ValidationError[]> | ValidationError[] => {
       const opts: ValidationOptions = {
         store: entity.entityAspect.entityManager ? (type: string) => liveEntities(entity.entityAspect.entityManager!, type) : () => [],
         ...options.validationOptions,
         // The async Breeze validator runs only the async rules; the sync one already covers the others.
-        predicate: (v, p) => notBreeze(v) && (!async || v.async) && userPredicate(v, p) && predicate!(v, p),
+        ruleFilter: (v, p) => notBreeze(v) && (!async || v.async) && userFilter(v, p) && ruleFilter(v, p),
       };
       const aspect = entity.entityAspect as { [RUNNING]?: boolean };
       aspect[RUNNING] = true;
@@ -347,7 +349,7 @@ export function installBreezeValidators(
       }
     };
 
-    const makeValidator = (name: string, predicate: NonNullable<ValidationOptions['predicate']>, async: boolean) => {
+    const makeValidator = (name: string, ruleFilter: RuleFilter, async: boolean) => {
       const context: ValidationMessageContext = {
         isAsync: async,
         messageTemplate: '%message%',
@@ -358,7 +360,7 @@ export function installBreezeValidators(
         if (!isBreezeEntity(entity)) {
           return true;
         }
-        const result = run(entity, predicate, async);
+        const result = run(entity, ruleFilter, async);
         const finish = (errors: ValidationError[]) => {
           (ctx as { errors?: ValidationError[] }).errors = errors;
           return errors.length === 0;

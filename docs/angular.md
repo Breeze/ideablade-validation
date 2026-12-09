@@ -173,9 +173,9 @@ export class NameEditorComponent {
 | Option | Default |
 |---|---|
 | `modelType` | The model type resolvers. A string, or a function of the model. |
-| `group` | Validators without a group, as in the other form integrations. |
+| `group` | All rules. With a group, only that group's rules run, as in the other form integrations. |
 | `context` | Extra context for the validators. |
-| `predicate` | All validators (after the group filter). |
+| `ruleFilter` | All rules (within the group, if there is one). Return true to run a rule. `predicate` is its deprecated old name. |
 | `debounce` | 300 ms, for async rules. |
 | `service` | `inject(ValidationService)`. |
 
@@ -206,6 +206,13 @@ readonly form = inject(FormBuilder).group({
 
 ```html
 @for (e of form.controls.email.errors | keyvalue; track e.key) { <small>{{ e.value.errorMessage }}</small> }
+```
+
+All of these run every rule by default. Their `rules` argument picks fewer: a group (`'signup'` above), or `{ group, ruleFilter }`, either of them optional:
+
+```ts
+// The rules without a group, and the 'submit' group's.
+this.fv.validateFormGroup(this.form, () => ({ entity: this.order, entityType: 'Order' }), { ruleFilter: (r) => !r.group || r.group === 'submit' });
 ```
 
 ## Template-driven forms
@@ -251,7 +258,8 @@ Errors about the model as a whole are the form's: `#form="validationForm"` expos
 | `validationModel` | `<form>` or field | The field uses the form's. |
 | `validationModelType` | `<form>` or field | What the model type resolvers return for the model, then the form's. |
 | `validationPropertyName` | field | The control's `name`. |
-| `validationGroup` | `<form>` or field | The form's; without one, only validators without a group run. |
+| `validationGroup` | `<form>` or field | The form's; without one, all rules run. With a group, only that group's. |
+| `validationRuleFilter` | `<form>` or field | The form's; without one, all rules run (within the group, if there is one). |
 | `validationContext` | `<form>` or field | The form's. |
 
 > **In TempHire:** every entity editor is a template-driven form. [`resource-address-list.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/sections/resource-address-list.component.ts) makes each address card a form with `ngForm [validationModel]="address"`, [`resource-summary.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-summary.component.ts) uses `#form="validationForm"` to show a rule about two dates once, and [`field-errors.directive.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/core/validation/field-errors.directive.ts) shows a field's errors as its `title`, on hover.
@@ -278,7 +286,7 @@ A field can bring its own model, for example an `ngModel` outside a form:
 <input [(ngModel)]="note.text" [validationModel]="note" validationModelType="Note" validationPropertyName="text" />
 ```
 
-A field that sets its own model, model type, group or context is validated on its own, not with the form. As with reactive forms, the controls' values are substituted into a view of the model, and the control's `errors` map error keys to `ValidationError`s. When a form or field input changes, such as `validationGroup`, the fields re-validate. Async rules are debounced by 300 ms.
+A field that sets its own model, model type, group, rule filter or context is validated on its own, not with the form. As with reactive forms, the controls' values are substituted into a view of the model, and the control's `errors` map error keys to `ValidationError`s. When a form or field input changes, such as `validationGroup`, the fields re-validate. Async rules are debounced by 300 ms.
 
 ## Showing errors: `ErrorVisibility`
 

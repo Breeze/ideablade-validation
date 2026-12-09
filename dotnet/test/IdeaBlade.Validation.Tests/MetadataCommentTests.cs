@@ -41,7 +41,7 @@ public class MetadataCommentTests
     {
         var service = new ValidationService(new ValidationMetadata(
             new[] { ModelValidationMetadataMap.Parse(Metadata) }, DefaultValidators.All));
-        var options = new ValidationOptions { Predicate = (v, _) => v.Group == null };
+        var options = new ValidationOptions { RuleFilter = (v, _) => v.Group == null };
 
         Assert.Empty(service.ValidateModel(new Dictionary<string, object?> { ["id"] = 1, ["firstName"] = "Ann" }, "Person", options));
         Assert.Equal(

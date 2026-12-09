@@ -171,6 +171,77 @@ describe('template-driven forms: async rules across fields', () => {
   });
 });
 
+describe('reactive forms: groups', () => {
+  const grouped = {
+    Order: {
+      properties: {
+        name: { displayName: 'Name', required: true },
+        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+      },
+    },
+  };
+  const order = { name: '', code: '' };
+  const keys = (errors: unknown) => Object.keys(errors ?? {});
+
+  function setUp() {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideValidation({ metadata: grouped })] });
+    return { builder: TestBed.inject(FormBuilder), validators: TestBed.inject(FormValidators) };
+  }
+
+  it("validateFormGroup runs every rule without a group, and only the group's with one", () => {
+    const { builder, validators } = setUp();
+    const all = builder.group({ ...order });
+    const allValidation = validators.validateFormGroup(all, () => ({ entity: order, entityType: 'Order' }));
+    expect(keys(all.get('name')!.errors)).toEqual(['required_name']);
+    expect(keys(all.get('code')!.errors)).toEqual(['required_submit_code']);
+
+    const submit = builder.group({ ...order });
+    const submitValidation = validators.validateFormGroup(submit, () => ({ entity: order, entityType: 'Order' }), 'submit');
+    expect(submit.get('name')!.errors).toBeNull();
+    expect(keys(submit.get('code')!.errors)).toEqual(['required_submit_code']);
+    allValidation.dispose();
+    submitValidation.dispose();
+  });
+
+  it("formControl runs every rule without a group, and only the group's with one", () => {
+    const { builder, validators } = setUp();
+    const form = builder.group({
+      name: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'name'),
+      code: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'code'),
+      submitName: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'name', 'submit'),
+      submitCode: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'code', 'submit'),
+    });
+    expect(keys(form.get('name')!.errors)).toEqual(['required_name']);
+    expect(keys(form.get('code')!.errors)).toEqual(['required_submit_code']);
+    expect(form.get('submitName')!.errors).toBeNull();
+    expect(keys(form.get('submitCode')!.errors)).toEqual(['required_submit_code']);
+  });
+
+  it('takes a rule filter, alone or within a group', () => {
+    const { builder, validators } = setUp();
+    const ungrouped = builder.group({ ...order });
+    const ungroupedValidation = validators.validateFormGroup(ungrouped, () => ({ entity: order, entityType: 'Order' }), { ruleFilter: (r) => !r.group });
+    expect(keys(ungrouped.get('name')!.errors)).toEqual(['required_name']);
+    expect(ungrouped.get('code')!.errors).toBeNull();
+
+    const none = builder.group({ ...order });
+    const noneValidation = validators.validateFormGroup(none, () => ({ entity: order, entityType: 'Order' }), {
+      group: 'submit',
+      ruleFilter: (r) => r.name !== 'required',
+    });
+    expect(none.get('name')!.errors).toBeNull();
+    expect(none.get('code')!.errors).toBeNull();
+
+    const form = builder.group({
+      code: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'code', { ruleFilter: (r) => !r.group }),
+    });
+    expect(form.get('code')!.errors).toBeNull();
+    ungroupedValidation.dispose();
+    noneValidation.dispose();
+  });
+});
+
 describe('reactive forms: validateFormGroup', () => {
   it('validates the group as a whole', () => {
     TestBed.resetTestingModule();
