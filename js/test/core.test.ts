@@ -259,6 +259,29 @@ describe('ValidationService (sync)', () => {
     expect(error.rule).toBeUndefined();
   });
 
+  it('marks the rules from global, also for a model type that extends another, but not those it inherits', () => {
+    // Internally a model type that extends another gets the global rules along with its parent's: check both keep their flag.
+    const service = createValidationService({
+      metadata: {
+        global: { rules: ['g', { group: 'submit', rules: ['gSubmit'] }] },
+        Parent: { rules: ['p'], properties: { name: { rules: ['n'] } } },
+        Child: { extends: 'Parent', rules: ['c'] },
+      },
+      validators: ['g', 'gSubmit', 'p', 'n', 'c'].map((name) => syncValidator(name, () => true)),
+    });
+    const child = service.validationMetadata.getModelMetadata('Child');
+    expect(child.rules.map((r) => [r.validator, r.isGlobal])).toEqual([
+      ['g', true],
+      ['gSubmit', true],
+      ['p', false],
+      ['c', false],
+    ]);
+    expect(child.getProperty('name')!.rules.map((r) => r.isGlobal)).toEqual([false]);
+    const seen: string[] = [];
+    service.validateModelSync({}, 'Child', { ruleFilter: (rule) => (rule.isGlobal && seen.push(rule.validator), rule.isGlobal) });
+    expect(seen).toEqual(['g', 'gSubmit']);
+  });
+
   it('gives the rule filter the model being validated, so shared global and inherited rules can be told apart', async () => {
     // The global HAS_ID rule and Person's firstName rule are the same rules for Person and Employee.
     const seen = new Set<string>();

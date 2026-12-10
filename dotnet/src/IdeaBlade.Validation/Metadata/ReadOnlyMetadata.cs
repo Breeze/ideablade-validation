@@ -20,6 +20,8 @@ namespace IdeaBlade.Validation.Metadata
         string Validator { get; }
         /// <summary>The group the rule is in, if any.</summary>
         string? Group { get; }
+        /// <summary>True for a rule from <c>global</c> in the metadata, which every model type runs.</summary>
+        bool IsGlobal { get; }
         /// <summary>True when the rule uses an asynchronous validator.</summary>
         bool IsAsync { get; }
         /// <summary>The rule's condition expression, if any.</summary>

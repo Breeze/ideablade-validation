@@ -46,6 +46,11 @@ export class RuleInfo {
     /** The property, for a property rule; undefined for a model-level rule. */
     readonly property?: PropertyMetadata,
     private readonly groupConfig?: RuleGroupConfig,
+    /**
+     * True for a rule from `global` in the metadata, which every model type runs. False for a model type's or property's
+     * own rules, and for those it inherits through `extends` or `from`.
+     */
+    readonly isGlobal = false,
   ) {
     this.config = typeof config === 'string' ? { validator: config } : config;
     if (!this.config.validator) {
@@ -138,11 +143,13 @@ export class RuleInfo {
 interface RuleEntry {
   readonly config: RuleConfigLike;
   readonly group?: RuleGroupConfig;
+  /** True for a rule from `global`. */
+  readonly isGlobal?: boolean;
 }
 
-function toRuleEntries(configs: readonly RuleOrGroupConfig[] | undefined): RuleEntry[] {
+function toRuleEntries(configs: readonly RuleOrGroupConfig[] | undefined, isGlobal = false): RuleEntry[] {
   return (configs ?? []).flatMap((config) =>
-    isRuleGroupConfig(config) ? (config.rules ?? []).map((rule) => ({ config: rule, group: config })) : [{ config }],
+    isRuleGroupConfig(config) ? (config.rules ?? []).map((rule) => ({ config: rule, group: config, isGlobal })) : [{ config, isGlobal }],
   );
 }
 
@@ -294,13 +301,13 @@ export class ModelMetadata {
    * this model type, also those it shares with other model types.
    */
   get rules(): readonly RuleInfo[] {
-    return (this._rules ??= this.ruleEntries.map((e) => new RuleInfo(e.config, this, undefined, e.group)));
+    return (this._rules ??= this.ruleEntries.map((e) => new RuleInfo(e.config, this, undefined, e.group, e.isGlobal)));
   }
 
   /** The configs of the model-level rules: global (or the parent's), then own. */
   private get ruleEntries(): readonly RuleEntry[] {
     return (this._ruleEntries ??= [
-      ...(this.parent ? this.parent.ruleEntries : toRuleEntries(this.owner.globalMetadata.ruleConfigs)),
+      ...(this.parent ? this.parent.ruleEntries : toRuleEntries(this.owner.globalMetadata.ruleConfigs, true)),
       ...this.configs.flatMap((c) => toRuleEntries(c.rules)),
     ]);
   }

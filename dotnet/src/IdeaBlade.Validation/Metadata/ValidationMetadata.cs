@@ -21,8 +21,9 @@ namespace IdeaBlade.Validation.Metadata
         private readonly ConcurrentDictionary<bool, ValidatorBase> _validators = new ConcurrentDictionary<bool, ValidatorBase>();
         private ValidationContextBase? _context;
 
-        internal RuleInfo(RuleConfig config, string? group, ModelMetadata model, PropertyMetadata? property)
+        internal RuleInfo(RuleConfig config, string? group, ModelMetadata model, PropertyMetadata? property, bool isGlobal = false)
         {
+            IsGlobal = isGlobal;
             Config = config ?? throw new ArgumentNullException(nameof(config));
             if (string.IsNullOrEmpty(config.Validator)) throw new ValidationConfigurationException("Rule config lacks a validator");
             Group = group;
@@ -37,6 +38,11 @@ namespace IdeaBlade.Validation.Metadata
         public string Validator => Config.Validator;
         /// <summary>The group the rule is in, if any.</summary>
         public string? Group { get; }
+        /// <summary>
+        /// True for a rule from <c>global</c> in the metadata, which every model type runs. False for a model type's or
+        /// property's own rules, and for those it inherits through <c>extends</c> or <c>from</c>.
+        /// </summary>
+        public bool IsGlobal { get; }
         /// <summary>True when the rule uses an asynchronous validator.</summary>
         public bool IsAsync => Config.Async;
         /// <summary>The rule's condition expression, if any.</summary>
@@ -269,7 +275,7 @@ namespace IdeaBlade.Validation.Metadata
     public sealed class ModelMetadata : IReadOnlyModelMetadata
     {
         private IReadOnlyList<RuleInfo>? _rules;
-        private IReadOnlyList<(RuleConfig Config, string? Group)>? _ruleConfigs;
+        private IReadOnlyList<(RuleConfig Config, string? Group, bool IsGlobal)>? _ruleConfigs;
         private IReadOnlyList<PropertyMetadata>? _properties;
         private readonly object _lock = new object();
         private bool _resolving;
@@ -311,13 +317,13 @@ namespace IdeaBlade.Validation.Metadata
                 lock (_lock)
                 {
                     // One list per model type: a validator is created and cached per RuleInfo.
-                    return _rules ?? (_rules = configs.Select(r => new RuleInfo(r.Config, r.Group, this, null)).ToList());
+                    return _rules ?? (_rules = configs.Select(r => new RuleInfo(r.Config, r.Group, this, null, r.IsGlobal)).ToList());
                 }
             }
         }
 
         /// <summary>The configs of <see cref="Rules"/>: the global ones (or the parent's), then this model's own.</summary>
-        private IReadOnlyList<(RuleConfig Config, string? Group)> RuleConfigs
+        private IReadOnlyList<(RuleConfig Config, string? Group, bool IsGlobal)> RuleConfigs
         {
             get
             {
@@ -325,8 +331,8 @@ namespace IdeaBlade.Validation.Metadata
                 lock (_lock)
                 using (Guard())
                 {
-                    var inherited = Parent?.RuleConfigs ?? RuleInfo.Flatten(Owner.GlobalMetadata.RuleConfigs);
-                    var own = Configs.SelectMany(c => RuleInfo.Flatten(c.Rules));
+                    var inherited = Parent?.RuleConfigs ?? RuleInfo.Flatten(Owner.GlobalMetadata.RuleConfigs).Select(r => (r.Config, r.Group, IsGlobal: true));
+                    var own = Configs.SelectMany(c => RuleInfo.Flatten(c.Rules)).Select(r => (r.Config, r.Group, IsGlobal: false));
                     return _ruleConfigs = inherited.Concat(own).ToList();
                 }
             }
