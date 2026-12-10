@@ -1,4 +1,5 @@
 import type { ValidationContext, ValidatorFunctionContext } from './context.js';
+import type { RuleInfo } from './metadata.js';
 import type { Validator } from './validator.js';
 
 /** Message used when a validator has no message template. */
@@ -44,6 +45,22 @@ export class ValidationError {
   /** Stable identifier from the metadata (`id`), or the key if no id was configured. */
   get id(): string {
     return this.validator.rule?.id ?? this.key;
+  }
+
+  /**
+   * The group of the rule the error came from (`{ "group": "submit", ... }` in the metadata); undefined for an
+   * ungrouped rule. For filtering errors by group: `errors.filter((e) => e.group === 'submit')`.
+   */
+  get group(): string | undefined {
+    return this.validator.group;
+  }
+
+  /**
+   * The rule in the metadata the error came from, with its `id`, `group`, `validator`, `condition`, `context`, and the
+   * property and model type it ran for. Undefined for a validator that was not created for a rule (one called directly).
+   */
+  get rule(): RuleInfo | undefined {
+    return this.validator.rule;
   }
 
   /**

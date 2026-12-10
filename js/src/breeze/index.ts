@@ -8,6 +8,7 @@
  *    Typically used by a global rule in the metadata: `{ "global": { "rules": ["breeze"] } }`.
  * 2. This framework → Breeze: `installBreezeValidators` adds Breeze `Validator`s to the entity types of a
  *    MetadataStore so that Breeze's own validation (property changes, `validateEntity`, save) runs the metadata rules.
+ *    `validationErrorsOf` returns the ValidationErrors behind a Breeze error that one of them recorded.
  *
  * Plus `breezeEntityStore` to validate the contents of an EntityManager with `ValidationService.validateEntityStore`.
  */
@@ -405,6 +406,24 @@ export function installBreezeValidators(
       }
     }
   };
+}
+
+/**
+ * The ValidationErrors behind a Breeze validation error that an {@link installBreezeValidators} validator recorded. Such
+ * a validator runs all the rules of a property (or the model-level rules) and records their errors as one Breeze error,
+ * with the messages joined by `; `. This returns them one by one, each with its key, id, group and rule:
+ *
+ * ```ts
+ * const submitErrors = entity.entityAspect.getValidationErrors().flatMap(validationErrorsOf).filter((e) => e.group === 'submit');
+ * ```
+ *
+ * Empty for a Breeze error from any other validator, such as Breeze's own `required` or `maxLength`.
+ */
+export function validationErrorsOf(breezeError: BreezeValidationError): ValidationError[] {
+  if (!breezeError.validator || !INSTALLED.has(breezeError.validator)) {
+    return [];
+  }
+  return [...((breezeError.context as { errors?: ValidationError[] } | undefined)?.errors ?? [])];
 }
 
 export interface BreezeEntityStoreOptions {

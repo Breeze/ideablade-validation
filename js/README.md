@@ -37,7 +37,7 @@ Zod, Yup, Valibot and similar libraries describe the shape of a value in TypeScr
 | `ideablade-validation/angular` | `provideValidation`, `provideValidationScope`, tokens, `validationErrors`/`validationState` signals, `signalEntityStore`, `FormValidators` (reactive forms), `ValidationFormsDirectives` (template-driven forms), `provideErrorVisibility`, `injectErrorVisibility` | `@angular/core ≥17.1`, `@angular/forms` |
 | `ideablade-validation/angular/signal-forms` | `validateWithMetadata` (Signal Forms), `shownErrors` | `@angular/core`, `@angular/forms` ≥22 |
 | `ideablade-validation/react` | `ValidationProvider`, `useValidation`, `useValidationScope`, `useEntityStoreValidation`, `ValidationForm`, `useFieldValidation`, `ErrorVisibilityProvider`, `useShownErrors` | `react ≥18` |
-| `ideablade-validation/breeze` | Optional ready-made Breeze integration: `breezeValidator`, `installBreezeValidators`, `breezeEntityStore`, `breezeModelType`, `breezeRuleSource`, `breezeIsNew` | `breeze-client ≥3` |
+| `ideablade-validation/breeze` | Optional ready-made Breeze integration: `breezeValidator`, `installBreezeValidators`, `validationErrorsOf`, `breezeEntityStore`, `breezeModelType`, `breezeRuleSource`, `breezeIsNew` | `breeze-client ≥3` |
 
 The package is ESM-only and requires Node.js ≥ 22 for server-side use. The metadata JSON schema ships at `ideablade-validation/schema/validation-metadata.schema.json`; for referencing it from `$schema`, a URL works best ([Referencing the schema](https://github.com/Breeze/ideablade-validation/blob/main/docs/metadata.md#referencing-the-schema)).
 

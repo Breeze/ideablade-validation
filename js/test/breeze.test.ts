@@ -2,7 +2,7 @@ import { DataProperty, DataType, EntityManager, EntityState, EntityType, Metadat
 import { filter, firstValueFrom, skip, toArray } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { breezeEntityStore, breezeModelType, breezeRuleSource, breezeValidator, installBreezeValidators } from '../src/breeze/index.js';
+import { breezeEntityStore, breezeModelType, breezeRuleSource, breezeValidator, installBreezeValidators, validationErrorsOf } from '../src/breeze/index.js';
 import { type RuleFilter, asyncValidator, createValidationService } from '../src/index.js';
 
 function makeManager(): EntityManager {
@@ -157,6 +157,42 @@ describe('a single entity, with the breezeEntityStore of its manager as the enti
     manager.createEntity('Customer', { id: 2, email: 'a@b.co' }, EntityState.Unchanged);
     expect(c1.entityAspect.validateEntity()).toBe(true);
     expect(models).toContain('Customer');
+    uninstall();
+  });
+});
+
+describe('validationErrorsOf', () => {
+  it('returns the ValidationErrors behind a Breeze error of an installed validator, with their groups and rules', () => {
+    const manager = makeManager();
+    const service = createValidationService({
+      metadata: {
+        Customer: {
+          properties: {
+            email: {
+              rules: [
+                { validator: 'expression', id: 'HAS_AT', context: { expression: 'value.includes("@")', messageTemplate: 'Needs an @' } },
+                { group: 'submit', rules: [{ validator: 'expression', context: { expression: 'value.length > 5', messageTemplate: 'Too short' } }] },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const uninstall = installBreezeValidators(manager.metadataStore, service);
+    const c = manager.createEntity('Customer', { id: 1, name: 'Toolongname', email: 'ab' }, EntityState.Unchanged) as Customer;
+    expect(c.entityAspect.validateEntity()).toBe(false);
+    const breezeErrors = c.entityAspect.getValidationErrors();
+
+    // One Breeze error for the email rules, with both messages; Breeze's own maxLength error on name is not ours.
+    const emailError = breezeErrors.find((e) => e.propertyName === 'email')!;
+    expect(emailError.errorMessage).toBe('Needs an @; Too short');
+    const errors = validationErrorsOf(emailError);
+    expect(errors.map((e) => [e.key, e.id, e.group ?? null, e.rule?.validator])).toEqual([
+      ['expression_email', 'HAS_AT', null, 'expression'],
+      ['expression_submit_email', 'expression_submit_email', 'submit', 'expression'],
+    ]);
+    expect(validationErrorsOf(breezeErrors.find((e) => e.propertyName === 'name')!)).toEqual([]);
+    expect(breezeErrors.flatMap(validationErrorsOf).filter((e) => e.group === 'submit').map((e) => e.errorMessage)).toEqual(['Too short']);
     uninstall();
   });
 });

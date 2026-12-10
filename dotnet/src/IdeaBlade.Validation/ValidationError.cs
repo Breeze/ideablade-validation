@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using IdeaBlade.Validation.Expressions;
+using IdeaBlade.Validation.Metadata;
 
 namespace IdeaBlade.Validation
 {
@@ -34,6 +35,17 @@ namespace IdeaBlade.Validation
 
         /// <summary>Stable identifier from the metadata (<c>id</c>), or the key if no id was configured.</summary>
         public string Id => Validator.Rule?.Id ?? Key;
+        /// <summary>
+        /// The group of the rule the error came from (<c>{ "group": "submit", ... }</c> in the metadata); null for an ungrouped
+        /// rule. For filtering errors by group: <c>errors.Where(e => e.Group == "submit")</c>.
+        /// </summary>
+        public string? Group => Validator.Group;
+        /// <summary>
+        /// The rule in the metadata the error came from, with its <c>Id</c>, <c>Group</c>, <c>Validator</c>, <c>Condition</c>,
+        /// <c>Context</c>, and the property and model type it ran for. Null for a validator that was not created for a rule
+        /// (one called directly).
+        /// </summary>
+        public RuleInfo? Rule => Validator.Rule;
         /// <summary>
         /// The properties the error is about, as the model names them (<c>StateId</c>; see <see cref="NamingConvention"/>).
         /// For a property rule, the property. For a model-level rule, the properties it names (<c>propertyNames</c> in the

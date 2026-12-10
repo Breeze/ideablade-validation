@@ -91,6 +91,16 @@ For every entity type, this adds the following Breeze validators:
 
 Inside these validators, `store(type)` returns the live entities of that type in the entity's `EntityManager`: Unchanged, Added and Modified, never deleted or detached ones. The `breeze` validator is skipped, which prevents recursion.
 
+Each of these validators records what it finds as one Breeze error: the messages of all its rules, joined by `; `. `validationErrorsOf(breezeError)` returns the `ValidationError`s behind it, each with its `key`, `id`, `group` and `rule`, for example to show only one group's errors:
+
+```ts
+import { validationErrorsOf } from 'ideablade-validation/breeze';
+
+const submitErrors = entity.entityAspect.getValidationErrors().flatMap(validationErrorsOf).filter((e) => e.group === 'submit');
+```
+
+It returns an empty array for Breeze errors from other validators, such as Breeze's own `maxLength`.
+
 `uninstall()` removes the validators. Breeze keeps errors that removed validators already recorded, so call `entityAspect.clearValidationErrors()` if needed.
 
 > **In TempHire:** [`entity-manager-provider.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/core/services/entity-manager-provider.ts) loads the validation metadata at sign-in, next to Breeze's, and installs it with `installBreezeValidators`.
