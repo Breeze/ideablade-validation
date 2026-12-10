@@ -3,7 +3,7 @@ import { filter, firstValueFrom, skip, toArray } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { breezeEntityStore, breezeModelType, breezeRuleSource, breezeValidator, installBreezeValidators } from '../src/breeze/index.js';
-import { asyncValidator, createValidationService } from '../src/index.js';
+import { type RuleFilter, asyncValidator, createValidationService } from '../src/index.js';
 
 function makeManager(): EntityManager {
   const store = new MetadataStore();
@@ -97,7 +97,7 @@ describe('breezeRuleSource', () => {
       metadata: { CustomerForm: { properties: { name: { from: 'Customer' }, email: { from: 'Customer' } } } },
       ruleSources: [breezeRuleSource(manager.metadataStore)],
     });
-    const inherited = (name: string) => (_v: unknown, p?: { propertyName: string }) => p?.propertyName === name;
+    const inherited = (name: string): RuleFilter => ({ property }) => property?.propertyName === name;
 
     expect(service.hasAsyncValidators('CustomerForm', inherited('name'))).toBe(false);
     expect(service.hasAsyncValidators('CustomerForm', inherited('email'))).toBe(true);
@@ -138,6 +138,25 @@ describe('a single entity, with the breezeEntityStore of its manager as the enti
     c2.entityAspect.setDeleted();
     c1.entityAspect.clearValidationErrors();
     expect(c1.entityAspect.validateEntity()).toBe(true);
+    uninstall();
+  });
+
+  it("installBreezeValidators passes validationOptions' ruleFilter the model", () => {
+    const manager = makeManager();
+    const service = createValidationService({ metadata: uniqueEmail });
+    const models: string[] = [];
+    const uninstall = installBreezeValidators(manager.metadataStore, service, {
+      validationOptions: {
+        ruleFilter: ({ model }) => {
+          models.push(model.modelType);
+          return model.modelType !== 'Customer';
+        },
+      },
+    });
+    const c1 = manager.createEntity('Customer', { id: 1, email: 'a@b.co' }, EntityState.Unchanged) as Customer;
+    manager.createEntity('Customer', { id: 2, email: 'a@b.co' }, EntityState.Unchanged);
+    expect(c1.entityAspect.validateEntity()).toBe(true);
+    expect(models).toContain('Customer');
     uninstall();
   });
 });

@@ -39,13 +39,44 @@ import type { ValidationError } from './validation-error.js';
 import type { AsyncValidationOutcome, SyncValidationOutcome, Validator } from './validator.js';
 
 /**
- * Decides which rules run: return true to run the rule. A rule is one validator entry in the metadata, with its group,
- * condition and context; `property` is set for property rules.
+ * A read-only view of metadata, all the way down, for code that must only read it, such as a {@link RuleFilter}:
+ * properties are `readonly`, arrays are `ReadonlyArray`s, and methods return read-only views too. `owner` (the whole
+ * {@link ValidationMetadata}, with `setMetadata`) is left out. Types only: the objects themselves are the live ones,
+ * shared with validation.
  */
-export type RuleFilter = (rule: ValidatorMetadata, property?: PropertyMetadata) => boolean;
+export type ReadonlyMetadata<T> = T extends (...args: infer A) => infer R
+  ? (...args: A) => ReadonlyMetadata<R>
+  : T extends readonly (infer U)[]
+    ? readonly ReadonlyMetadata<U>[]
+    : T extends object
+      ? { readonly [K in keyof T as K extends 'owner' ? never : K]: ReadonlyMetadata<T[K]> }
+      : T;
 
-/** @deprecated Renamed to {@link RuleFilter}. */
-export type ValidatorPredicate = RuleFilter;
+/**
+ * A rule a {@link RuleFilter} decides on. The metadata is the live metadata that validation uses, not a copy, so a
+ * filter must only read it; the types are read-only to catch accidental writes.
+ */
+export interface RuleInfo {
+  /** The rule: one validator entry in the metadata, with its group, condition and context. */
+  readonly validator: ReadonlyMetadata<ValidatorMetadata>;
+  /** The property, for a property rule; undefined for a model-level rule. */
+  readonly property?: ReadonlyMetadata<PropertyMetadata>;
+  /**
+   * The model type being validated. Global and inherited (`extends`) rules are shared between model types, so this is
+   * the way to tell which one they run for.
+   */
+  readonly model: ReadonlyMetadata<ModelMetadata>;
+}
+
+/**
+ * Decides which rules run: return true to run the rule. Destructure what you need, for example
+ * `({ validator }) => !validator.group` or `({ model }) => model.modelType !== 'Draft'`. It runs for every rule of every
+ * validation, so keep it cheap, and only read what it gets: it is the live metadata, not a copy.
+ */
+export type RuleFilter = (rule: RuleInfo) => boolean;
+
+/** @deprecated Use {@link RuleFilter}, which receives the model as well. */
+export type ValidatorPredicate = (validator: ValidatorMetadata, property?: PropertyMetadata) => boolean;
 
 export interface EntitiesValidationResult {
   entities: EntityInfo[];
@@ -101,8 +132,8 @@ export type Coalesce = number | false;
 export interface ValidationOptions {
   /** Decides which rules run. Default: all of them. */
   ruleFilter?: RuleFilter;
-  /** @deprecated Renamed to `ruleFilter`, which wins when both are set. */
-  predicate?: RuleFilter;
+  /** @deprecated Use `ruleFilter`, which wins when both are set. */
+  predicate?: ValidatorPredicate;
   /** Values merged into every validator's context. */
   context?: GlobalValidationContext;
   /** Emitting on this observable re-runs entity store validation. */
@@ -330,8 +361,8 @@ export class ValidationService {
     metadata.checkErrorKeys();
     const isAsync = (v: ValidatorMetadata) => v.async || !!v.getValidator().validateAsync;
     return (
-      metadata.validators.some((v) => isAsync(v) && ruleFilter(v)) ||
-      metadata.properties.some((p) => p.validators.some((v) => isAsync(v) && ruleFilter(v, p)))
+      metadata.validators.some((v) => isAsync(v) && ruleFilter({ validator: v, model: metadata })) ||
+      metadata.properties.some((p) => p.validators.some((v) => isAsync(v) && ruleFilter({ validator: v, property: p, model: metadata })))
     );
   }
 
@@ -566,7 +597,7 @@ export class ValidationService {
     };
 
     for (const validatorMetadata of metadata.validators) {
-      if (ruleFilter(validatorMetadata)) {
+      if (ruleFilter({ validator: validatorMetadata, model: metadata })) {
         const propertyNames = validatorMetadata.propertyNames;
         add(validatorMetadata, model, {
           ...base,
@@ -578,7 +609,7 @@ export class ValidationService {
 
     for (const property of metadata.properties) {
       for (const validatorMetadata of property.validators) {
-        if (ruleFilter(validatorMetadata, property)) {
+        if (ruleFilter({ validator: validatorMetadata, property, model: metadata })) {
           const context = {
             ...base,
             propertyName: property.propertyName,

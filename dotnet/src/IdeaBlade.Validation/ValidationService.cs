@@ -11,13 +11,39 @@ using IdeaBlade.Validation.Metadata;
 namespace IdeaBlade.Validation
 {
     /// <summary>
-    /// Decides which rules run: return true to run the rule. A rule is one validator entry in the metadata, with its
-    /// group, condition and context; <paramref name="property"/> is set for property rules.
+    /// A rule a <see cref="RuleFilter"/> decides on. The metadata is the live metadata that validation uses, not a
+    /// copy, so a filter must only read it: a change would change the rules for every validation from then on. Its
+    /// read-only views (<see cref="IReadOnlyValidatorMetadata"/> and the others) catch accidental writes.
     /// </summary>
-    public delegate bool RuleFilter(ValidatorMetadata rule, PropertyMetadata? property = null);
+    public readonly struct RuleInfo
+    {
+        public RuleInfo(IReadOnlyValidatorMetadata validator, IReadOnlyPropertyMetadata? property, IReadOnlyModelMetadata model)
+        {
+            Validator = validator ?? throw new ArgumentNullException(nameof(validator));
+            Property = property;
+            Model = model ?? throw new ArgumentNullException(nameof(model));
+        }
 
-    /// <summary>Renamed to <see cref="IdeaBlade.Validation.RuleFilter"/>.</summary>
-    [Obsolete("Renamed to RuleFilter.")]
+        /// <summary>The rule: one validator entry in the metadata, with its group, condition and context.</summary>
+        public IReadOnlyValidatorMetadata Validator { get; }
+        /// <summary>The property, for a property rule; null for a model-level rule.</summary>
+        public IReadOnlyPropertyMetadata? Property { get; }
+        /// <summary>
+        /// The model type being validated. Global and inherited (<c>extends</c>) rules are shared between model types,
+        /// so this is the way to tell which one they run for.
+        /// </summary>
+        public IReadOnlyModelMetadata Model { get; }
+    }
+
+    /// <summary>
+    /// Decides which rules run: return true to run the rule, for example <c>r =&gt; r.Validator.Group == null</c> or
+    /// <c>r =&gt; r.Model.ModelType != "Draft"</c>. It runs for every rule of every validation, so keep it cheap, and
+    /// only read what it gets: it is the live metadata, not a copy.
+    /// </summary>
+    public delegate bool RuleFilter(RuleInfo rule);
+
+    /// <summary>Use <see cref="IdeaBlade.Validation.RuleFilter"/>, which receives the model as well.</summary>
+    [Obsolete("Use RuleFilter, which receives the model as well.")]
     public delegate bool ValidatorPredicate(ValidatorMetadata validator, PropertyMetadata? property = null);
 
     /// <summary>Per-call validation options.</summary>
@@ -26,8 +52,8 @@ namespace IdeaBlade.Validation
         /// <summary>Decides which rules run. Default: all of them.</summary>
         public RuleFilter? RuleFilter { get; set; }
 #pragma warning disable CS0618 // The obsolete ValidatorPredicate, for the obsolete Predicate.
-        /// <summary>Renamed to <see cref="RuleFilter"/>, which wins when both are set.</summary>
-        [Obsolete("Renamed to RuleFilter, which wins when both are set.")]
+        /// <summary>Use <see cref="RuleFilter"/>, which wins when both are set.</summary>
+        [Obsolete("Use RuleFilter, which wins when both are set.")]
         public ValidatorPredicate? Predicate { get; set; }
 
         /// <summary><see cref="RuleFilter"/>, else the obsolete <see cref="Predicate"/>.</summary>
@@ -37,7 +63,8 @@ namespace IdeaBlade.Validation
             {
                 if (RuleFilter != null) return RuleFilter;
                 var predicate = Predicate;
-                return predicate == null ? null : (v, p) => predicate(v, p);
+                // The obsolete form takes the classes: the views are those same objects.
+                return predicate == null ? null : r => predicate((ValidatorMetadata)r.Validator, (PropertyMetadata?)r.Property);
             }
         }
 #pragma warning restore CS0618
@@ -266,10 +293,11 @@ namespace IdeaBlade.Validation
         /// <summary>True if the model type has asynchronous validators (only among the rules a filter keeps, if given).</summary>
         public bool HasAsyncValidators(string modelType, RuleFilter? ruleFilter = null)
         {
-            var p = ruleFilter ?? ((v, prop) => true);
+            var filter = ruleFilter ?? (r => true);
             var metadata = ValidationMetadata.GetModelMetadata(modelType);
             metadata.CheckErrorKeys();
-            return metadata.Validators.Any(v => v.IsAsync && p(v)) || metadata.Properties.Any(prop => prop.Validators.Any(v => v.IsAsync && p(v, prop)));
+            return metadata.Validators.Any(v => v.IsAsync && filter(new RuleInfo(v, null, metadata)))
+                || metadata.Properties.Any(prop => prop.Validators.Any(v => v.IsAsync && filter(new RuleInfo(v, prop, metadata))));
         }
 
         private Dictionary<string, object?> BuildExpressionScope(ValidationOptions? options)
@@ -302,7 +330,7 @@ namespace IdeaBlade.Validation
         {
             var metadata = ValidationMetadata.GetModelMetadata(modelType);
             metadata.CheckErrorKeys();
-            var ruleFilter = options?.EffectiveRuleFilter ?? ((v, p) => true);
+            var ruleFilter = options?.EffectiveRuleFilter ?? (r => true);
             var resolver = options?.ConditionContextResolver;
 
             var baseContext = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
@@ -344,7 +372,7 @@ namespace IdeaBlade.Validation
             var planned = new List<PlannedValidation>();
             foreach (var validator in metadata.Validators)
             {
-                if (validator.IsAsync != isAsync || !ruleFilter(validator)) continue;
+                if (validator.IsAsync != isAsync || !ruleFilter(new RuleInfo(validator, null, metadata))) continue;
                 var ctx = CreateContext(validator, null);
                 if (validator.EvalCondition(ctx, resolver)) planned.Add(new PlannedValidation(validator.GetValidator(), model, ctx));
             }
@@ -352,7 +380,7 @@ namespace IdeaBlade.Validation
             {
                 foreach (var validator in property.Validators)
                 {
-                    if (validator.IsAsync != isAsync || !ruleFilter(validator, property)) continue;
+                    if (validator.IsAsync != isAsync || !ruleFilter(new RuleInfo(validator, property, metadata))) continue;
                     var ctx = CreateContext(validator, property);
                     if (validator.EvalCondition(ctx, resolver)) planned.Add(new PlannedValidation(validator.GetValidator(), property.GetValue(model, _options.NamingConvention), ctx));
                 }

@@ -167,7 +167,7 @@ describe('Template-driven forms', () => {
   });
 
   it('runs only the rules the form’s rule filter keeps, and re-validates when it changes', async () => {
-    fixture.componentInstance.ruleFilter = (r) => !r.group;
+    fixture.componentInstance.ruleFilter = ({ validator }) => !validator.group;
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();

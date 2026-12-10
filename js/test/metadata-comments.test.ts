@@ -32,8 +32,8 @@ describe('$schema and $comment in the metadata', () => {
   it('change nothing about validation', () => {
     const service = createValidationService({ metadata });
 
-    expect(service.validateModelSync({ id: 1, firstName: 'Ann' }, 'Person', { ruleFilter: (v) => !v.group })).toEqual([]);
-    expect(service.validateModelSync({ firstName: '' }, 'Person', { ruleFilter: (v) => !v.group }).map((e) => e.errorMessage).sort()).toEqual([
+    expect(service.validateModelSync({ id: 1, firstName: 'Ann' }, 'Person', { ruleFilter: ({ validator }) => !validator.group })).toEqual([]);
+    expect(service.validateModelSync({ firstName: '' }, 'Person', { ruleFilter: ({ validator }) => !validator.group }).map((e) => e.errorMessage).sort()).toEqual([
       'Missing id',
       'firstName is required',
     ]);

@@ -94,8 +94,31 @@ public class ValidationServiceTests
         var service = CreateService();
         var employee = new Employee();
         Assert.Single(service.ValidateModel(employee));
-        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { RuleFilter = (v, p) => v.Group == "hire" })).Key);
-        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { RuleFilter = (v, p) => v.Group == null }));
+        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Validator.Group == "hire" })).Key);
+        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Validator.Group == null }));
+    }
+
+    [Fact]
+    public async Task RuleFilterGetsTheModelBeingValidated()
+    {
+        // Employee inherits Person's firstName rule: the same rule, told apart by the model.
+        var service = CreateService();
+        var person = new Person { FirstName = "" };
+        var employee = new Employee { FirstName = "" };
+        var seen = new List<string>();
+        var options = new ValidationOptions
+        {
+            RuleFilter = r =>
+            {
+                seen.Add(r.Model.ModelType);
+                return r.Model.ModelType == "Person";
+            },
+        };
+        var errors = await service.ValidateEntitiesAsync(new object[] { person, employee }, options, TestContext.Current.CancellationToken);
+        Assert.NotEmpty(errors);
+        Assert.All(errors, e => Assert.Same(person, e.Model));
+        Assert.Contains("Employee", seen);
+        Assert.False(service.HasAsyncValidators("Person", r => r.Model.ModelType != "Person"));
     }
 
 #pragma warning disable CS0618 // The obsolete Predicate.
@@ -107,7 +130,7 @@ public class ValidationServiceTests
         var noGroups = new ValidationOptions { Predicate = (v, p) => v.Group == null };
         Assert.Empty(service.ValidateModel(employee, noGroups));
         Assert.Empty(await service.ValidateEntitiesAsync(new object[] { employee }, noGroups, TestContext.Current.CancellationToken));
-        var both = new ValidationOptions { Predicate = (v, p) => v.Group == null, RuleFilter = (v, p) => v.Group == "hire" };
+        var both = new ValidationOptions { Predicate = (v, p) => v.Group == null, RuleFilter = r => r.Validator.Group == "hire" };
         Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, both)).Key);
     }
 #pragma warning restore CS0618

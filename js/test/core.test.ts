@@ -5,6 +5,7 @@ import {
   type EntityInfo,
   createEntityStore,
   type ModelValidationMetadataMap,
+  type RuleFilter,
   type RuleSource,
   SyncValidator,
   type Validator,
@@ -230,17 +231,76 @@ describe('ValidationService (sync)', () => {
   it('filters by group with a rule filter', () => {
     const employee = { ...validPerson, startDate: new Date() };
     expect(service.validateModelSync(employee, 'Employee')).toHaveLength(1); // grouped validators run by default
-    const hireOnly = service.validateModelSync(employee, 'Employee', { ruleFilter: (v) => v.group === 'hire' });
+    const hireOnly = service.validateModelSync(employee, 'Employee', { ruleFilter: ({ validator }) => validator.group === 'hire' });
     expect(hireOnly.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
-    const noGroups = service.validateModelSync(employee, 'Employee', { ruleFilter: (v) => !v.group });
+    const noGroups = service.validateModelSync(employee, 'Employee', { ruleFilter: ({ validator }) => !validator.group });
     expect(noGroups).toEqual([]);
+  });
+
+  it('gives the rule filter the model being validated, so shared global and inherited rules can be told apart', async () => {
+    // The global HAS_ID rule and Person's firstName rule are the same rules for Person and Employee.
+    const seen = new Set<string>();
+    const ruleFilter: RuleFilter = ({ model }) => {
+      seen.add(model.modelType);
+      return model.modelType === 'Person';
+    };
+    const person = { firstName: '' };
+    const employee = { firstName: '' };
+    expect(service.validateModelSync(employee, 'Employee', { ruleFilter })).toEqual([]);
+    const result = await firstValueFrom(
+      service.validateEntityStoreOneTime(
+        entityStoreOf([
+          { entityType: 'Person', entity: person },
+          { entityType: 'Employee', entity: employee },
+        ]),
+        { ruleFilter },
+      ),
+    );
+    expect(result.validationErrors.length).toBeGreaterThan(0);
+    expect(result.validationErrors.every((e) => e.model === person)).toBe(true);
+    expect([...seen].sort()).toEqual(['Employee', 'Person']);
+  });
+
+  it('types what a rule filter gets as read-only, all the way down', () => {
+    // Checked by the typecheck: each @ts-expect-error fails it if the write compiles. The config, context, owner and
+    // method-result writes compile against the classes themselves; the rest the classes already make read-only.
+    const writes: RuleFilter = ({ validator, property, model }) => {
+      // @ts-expect-error the validator's config
+      validator.config.condition = 'false';
+      // @ts-expect-error the validator's context
+      validator.context!.messageTemplate = 'changed';
+      // @ts-expect-error a property's configs
+      property!.configs[0]!.displayName = 'changed';
+      // @ts-expect-error the model's validators
+      model.validators.push(validator);
+      // @ts-expect-error a property reached through a method
+      model.getProperty('firstName')!.configs[0]!.displayName = 'changed';
+      // @ts-expect-error the whole metadata, with setMetadata
+      model.owner.setMetadata({});
+      // @ts-expect-error an array a method returns, mutable on the class
+      model.getAsyncProperties().length = 0;
+      // @ts-expect-error the parent's validators
+      model.parent!.validators[0] = validator;
+      return true;
+    };
+    // Reading still works, and the live metadata is what validation sees.
+    const reads: RuleFilter = ({ validator, property, model }) =>
+      !!validator.name && validator.propertyNames?.length !== 0 && (property?.propertyName ?? '') !== 'x' && model.modelType !== '';
+    expect(service.validateModelSync({ ...validPerson }, 'Person', { ruleFilter: reads })).toEqual([]);
+    expect(typeof writes).toBe('function');
+  });
+
+  it('tells a property rule from a model-level one by its property', () => {
+    const ruleFilter: RuleFilter = ({ property }) => property === undefined;
+    const errors = service.validateModelSync({ firstName: '' }, 'Person', { ruleFilter });
+    expect(errors.map((e) => e.errorMessage)).toEqual(['Missing id']);
   });
 
   it('still takes the deprecated predicate, and prefers ruleFilter when both are set', async () => {
     const employee = { ...validPerson, startDate: new Date() };
     expect(service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group })).toEqual([]);
     expect(await firstValueFrom(service.validateModelAsync(employee, 'Employee', { predicate: (v) => !v.group }))).toEqual([]);
-    const both = service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group, ruleFilter: (v) => v.group === 'hire' });
+    const both = service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group, ruleFilter: ({ validator }) => validator.group === 'hire' });
     expect(both.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
   });
 

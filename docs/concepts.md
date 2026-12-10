@@ -120,6 +120,27 @@ The form integrations validate the whole model, with the current values of all f
 
 > **In TempHire:** "a staffing resource is at least 18 years old when hired" names `dateOfBirth` and `hireDate` (`ADULT_WHEN_HIRED` in [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json)). Both date fields show it, and the summary card shows its message once, under the dates: [`resource-summary.component.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/resource-mgt/resource-summary.component.ts) (Angular), [`ResourceSummary.tsx`](https://github.com/Breeze/temphire.react/blob/main/client/src/app/resource-mgt/ResourceSummary.tsx) (React).
 
+## Rule filters
+
+A rule filter decides which rules run: pass `ruleFilter` in the options of any validation, Breeze's `validationOptions`, or a form integration. It is called once per rule with one object; return true to run the rule. Destructure what you need:
+
+| Field | |
+|---|---|
+| `validator` | The rule: one validator entry in the metadata (`name`, `group`, `async`, `condition`, `context`, …) |
+| `property` | The property, for a property rule. `undefined` for a model-level rule. |
+| `model` | The model type being validated (`modelType`, `parent`, …) |
+
+```ts
+service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => !validator.group || validator.group === 'submit' });
+service.validateEntityStoreOneTime(store, { ruleFilter: ({ model }) => model.modelType !== 'Draft' });
+```
+
+Pass `model` for rules shared between model types: global rules, and those a model inherits with `extends`, are the same objects for every model type that has them, so only `model` says which one they run for. It matters most where one filter covers many model types, such as entity store validation and `installBreezeValidators`.
+
+**Only read what a filter gets.** `validator`, `property` and `model` are the live metadata that every validation uses, not copies: a change made in a filter would change the rules for everyone, from then on. Copying them for each call would cost too much, as a filter runs for every rule of every validation, on every keystroke in a form. In TypeScript, `RuleInfo`'s types are read-only all the way down (`ReadonlyMetadata<T>`), and they leave out `model.owner`, so an accidental write doesn't compile. In .NET, `RuleInfo` hands out read-only interfaces (`IReadOnlyValidatorMetadata`, `IReadOnlyPropertyMetadata`, `IReadOnlyModelMetadata`) that the metadata classes implement, without the settable configs or `Owner`. In both, a cast back still gets past them. Keep filters cheap for the same reason.
+
+In the form integrations, a `group` comes first and the rule filter narrows its rules further. In .NET, `RuleFilter` gets a `RuleInfo` with `Validator`, `Property` and `Model`. The deprecated `predicate` (.NET: `Predicate`) still works: it takes the rule and the property as two arguments and gets no model. When both are set, `ruleFilter` wins.
+
 ## Showing errors: error visibility
 
 A new model breaks its rules before the user has done anything: an empty form misses every required field. Showing all of that in red at once is jarring. Showing a field's errors only once it has been touched misses errors that land on fields the user has not touched: a rule across two fields, a condition, a rule about the whole model. And everything should show once the user tries to save.

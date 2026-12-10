@@ -112,7 +112,7 @@ describe('useValidation: groups', () => {
   });
 
   it('narrows the group further with a rule filter', () => {
-    const { result } = renderOrder({ group: 'submit', ruleFilter: (v) => v.name !== 'required' });
+    const { result } = renderOrder({ group: 'submit', ruleFilter: ({ validator }) => validator.name !== 'required' });
     expect(result.current.errors).toEqual([]);
   });
 });
@@ -123,7 +123,7 @@ describe('useEntityStoreValidation', () => {
     const entities$ = new Subject<{ entityType: string; entity: unknown }[]>();
     const store = { entities$ };
     const wrapper = ({ children }: { children: ReactNode }) => <ValidationProvider service={service}>{children}</ValidationProvider>;
-    const { result } = renderHook(() => useEntityStoreValidation(store, { ruleFilter: (v) => !v.async }), { wrapper });
+    const { result } = renderHook(() => useEntityStoreValidation(store, { ruleFilter: ({ validator }) => !validator.async }), { wrapper });
     expect(result.current).toBeUndefined();
     act(() => entities$.next([{ entityType: 'User', entity: { name: '' } }]));
     await waitFor(() => expect(result.current?.validationErrors).toHaveLength(1));
