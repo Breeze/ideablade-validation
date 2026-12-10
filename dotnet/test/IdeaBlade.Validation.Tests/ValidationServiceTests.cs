@@ -315,6 +315,28 @@ public class ValidationServiceTests
     }
 
     [Fact]
+    public void ReportsTheGroupAndRuleAnErrorCameFrom()
+    {
+        var service = CreateService(ModelValidationMetadataMap.Parse("""
+            {"X": {
+              "rules": [{"group": "submit", "rules": [{"validator": "expression", "id": "C_SET", "context": {"expression": "!!model.c"}}]}],
+              "properties": {"a": {"required": true}}
+            }}
+            """));
+        var errors = service.ValidateModel(new Dictionary<string, object?>(), "X");
+        var grouped = errors.Single(e => e.Id == "C_SET");
+        Assert.Equal("submit", grouped.Group);
+        Assert.Same(grouped.Validator.Rule, grouped.Rule);
+        Assert.Equal("expression", grouped.Rule!.Validator);
+        Assert.Equal("submit", grouped.Rule.Group);
+        Assert.Null(grouped.Rule.Property);
+        var ungrouped = errors.Single(e => e.Key == "required_a");
+        Assert.Null(ungrouped.Group);
+        Assert.Equal("a", ungrouped.Rule!.Property!.PropertyName);
+        Assert.Equal(new[] { "expression_submit_C_SET" }, errors.Where(e => e.Group == "submit").Select(e => e.Key));
+    }
+
+    [Fact]
     public void RegistersWithDependencyInjection()
     {
         var services = new ServiceCollection();

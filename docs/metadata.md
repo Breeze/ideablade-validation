@@ -142,7 +142,7 @@ A rule filter gets the rule itself, with its property and the model type being v
 
 The form integrations also take a `group` (`validationGroup` on Angular's template-driven forms): only that group's rules run, not those without a group. To run both, pass the rule filter above instead: every form integration takes one (`validationRuleFilter` on template-driven forms).
 
-The group becomes part of the error key: `required_submit_quantity`.
+The group becomes part of the error key: `required_submit_quantity`. To filter errors by group, use `ValidationError.group` (`Group` in .NET), undefined for an ungrouped rule: `errors.filter((e) => e.group === 'submit')`. `ValidationError.rule` is the whole rule the error came from (its `id`, `validator`, `condition`, property and model type).
 
 ## Error keys
 

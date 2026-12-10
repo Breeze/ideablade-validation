@@ -238,6 +238,27 @@ describe('ValidationService (sync)', () => {
     expect(noGroups).toEqual([]);
   });
 
+  it('reports the group and rule an error came from', () => {
+    const errors = service.validateModelSync({ ...validPerson, startDate: new Date(), firstName: '' }, 'Employee');
+    const grouped = errors.find((e) => e.key === 'required_hire_employeeNo')!;
+    expect(grouped.group).toBe('hire');
+    expect(grouped.rule).toBe(grouped.validator.rule);
+    expect(grouped.rule).toMatchObject({ validator: 'required', group: 'hire' });
+    expect(grouped.rule!.property!.propertyName).toBe('employeeNo');
+    expect(grouped.rule!.model.modelType).toBe('Employee');
+    const ungrouped = errors.find((e) => e.key === 'required_firstName')!;
+    expect(ungrouped.group).toBeUndefined();
+    expect(ungrouped.rule!.validator).toBe('required');
+    expect(errors.filter((e) => e.group === 'hire').map((e) => e.key)).toEqual(['required_hire_employeeNo']);
+  });
+
+  it('has no rule for an error from a validator called directly', () => {
+    const validator = syncValidator('check', () => false).fn('direct');
+    const error = validator.validate('x', { propertyName: 'code', modelType: 'Order', model: {} } as never) as ValidationError;
+    expect(error.group).toBe('direct');
+    expect(error.rule).toBeUndefined();
+  });
+
   it('gives the rule filter the model being validated, so shared global and inherited rules can be told apart', async () => {
     // The global HAS_ID rule and Person's firstName rule are the same rules for Person and Employee.
     const seen = new Set<string>();
