@@ -9,7 +9,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>IdeaBlade.Validation</PackageId>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <Description>Cross-platform rules engine for validation: rules in portable JSON metadata, validating live data on the server. The .NET counterpart of the ideablade-validation npm package, running the same metadata, validators and safe expression language as the client.</Description>
     <PackageTags>validation;metadata;rules;rules-engine;breeze;expressions</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
