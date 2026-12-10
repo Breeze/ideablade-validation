@@ -1,6 +1,6 @@
 {
   "name": "ideablade-validation",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Cross-platform rules engine for validation: rules in portable JSON metadata, shared with .NET, validating live data continuously. Angular, React and Breeze integrations.",
   "keywords": [
     "validation",
