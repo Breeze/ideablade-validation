@@ -21,14 +21,14 @@ namespace IdeaBlade.Validation
         public ValidationContextBase Context { get; }
         public abstract bool IsAsync { get; }
 
-        /// <summary>Set by the framework to the metadata the validator was created from.</summary>
-        public ValidatorMetadata? Metadata { get; set; }
+        /// <summary>Set by the framework to the rule the validator was created for.</summary>
+        public RuleInfo? Rule { get; set; }
 
         /// <summary>
         /// <c>name[_group]_propertyName</c> for a property rule; <c>name[_group][_id]</c> for a model-level rule, so model-level
         /// rules with the same validator name (several <c>expression</c> rules, say) get keys of their own when they have an <c>id</c>.
         /// </summary>
-        protected string GetKey(ValidationContext? context) => ErrorKey(Name, Group, context?.PropertyName, Metadata?.Id);
+        protected string GetKey(ValidationContext? context) => ErrorKey(Name, Group, context?.PropertyName, Rule?.Id);
 
         /// <summary>
         /// The key of a rule's errors: <c>name[_group]_propertyName</c> for a property rule, <c>name[_group][_id]</c> for a

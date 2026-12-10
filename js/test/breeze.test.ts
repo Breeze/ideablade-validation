@@ -21,10 +21,10 @@ function makeManager(): EntityManager {
 type Customer = Entity & { id: number; name: string; email: string | null; archived: boolean };
 
 const metadata = {
-  global: { validators: ['breeze'] },
+  global: { rules: ['breeze'] },
   Customer: {
-    validators: [{ name: 'expression', context: { expression: '!model.archived', messageTemplate: 'Archived customers cannot be edited' } }],
-    properties: { email: { displayName: 'E-mail', required: true, validators: ['email'] } },
+    rules: [{ validator: 'expression', context: { expression: '!model.archived', messageTemplate: 'Archived customers cannot be edited' } }],
+    properties: { email: { displayName: 'E-mail', required: true, rules: ['email'] } },
   },
 };
 
@@ -72,7 +72,7 @@ describe('breezeRuleSource', () => {
             name: {
               from: 'Customer',
               displayName: 'Customer name',
-              validators: [{ name: 'expression', context: { expression: "value !== 'Bob'", messageTemplate: '%displayName% cannot be Bob' } }],
+              rules: [{ validator: 'expression', context: { expression: "value !== 'Bob'", messageTemplate: '%displayName% cannot be Bob' } }],
             },
           },
         },
@@ -107,14 +107,14 @@ describe('breezeRuleSource', () => {
 
   it('knows every property of the entity type, with or without validators, and nothing else', () => {
     const source = breezeRuleSource(makeManager().metadataStore);
-    expect(source.getPropertyRules('Customer', 'email')).toEqual({ validators: [] });
+    expect(source.getPropertyRules('Customer', 'email')).toEqual({ rules: [] });
     expect(source.getPropertyRules('Customer', 'nope')).toBeUndefined();
     expect(source.getPropertyRules('Nope', 'email')).toBeUndefined();
   });
 });
 
 describe('a single entity, with the breezeEntityStore of its manager as the entity store', () => {
-  const uniqueEmail = { Customer: { properties: { email: { displayName: 'E-mail', validators: ['unique'] } } } };
+  const uniqueEmail = { Customer: { properties: { email: { displayName: 'E-mail', rules: ['unique'] } } } };
 
   it('lets unique see the live entities in the manager, without deleted ones', () => {
     const manager = makeManager();
@@ -180,7 +180,7 @@ describe('breeze validator with Breeze 3 async validators', () => {
   }
 
   // One entry covers both: Breeze's sync validators, and its async ones in validateModelAsync / validate.
-  const breezeOnly = { global: { validators: ['breeze'] } };
+  const breezeOnly = { global: { rules: ['breeze'] } };
 
   it('validateModelSync reports Breeze sync errors; validateModelAsync reports sync and async errors', async () => {
     const { manager } = makeAsyncManager();
@@ -289,7 +289,7 @@ describe('installBreezeValidators (framework → Breeze)', () => {
   it('runs async metadata rules from validateEntityAsync without repeating the sync ones', async () => {
     const manager = makeManager();
     const service = createValidationService({
-      metadata: { Customer: { properties: { email: { required: true, validators: [{ name: 'free', async: true }] } } } },
+      metadata: { Customer: { properties: { email: { required: true, rules: [{ validator: 'free', async: true }] } } } },
       validators: [asyncValidator('free', async (v: string) => v !== 'taken@example.com', '%displayName% is taken')],
     });
     installBreezeValidators(manager.metadataStore, service);

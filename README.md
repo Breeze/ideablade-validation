@@ -60,11 +60,11 @@ const service = createValidationService({
     Customer: {
       properties: {
         name:  { displayName: 'Name', required: true, maxLength: 50 },
-        email: { displayName: 'E-mail', validators: ['email'] },
-        creditLimit: { validators: [{ name: 'range', context: { minValue: 0, maxValue: 100000 } }] },
+        email: { displayName: 'E-mail', rules: ['email'] },
+        creditLimit: { rules: [{ validator: 'range', context: { minValue: 0, maxValue: 100000 } }] },
       },
-      validators: [{
-        name: 'expression',
+      rules: [{
+        validator: 'expression',
         condition: "model.country === 'US'",
         context: { expression: 'model.zip != null', messageTemplate: 'US customers need a ZIP code' },
       }],

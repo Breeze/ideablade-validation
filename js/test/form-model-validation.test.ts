@@ -14,17 +14,17 @@ import { asyncValidator } from '../src/index.js';
 
 const metadata = {
   Booking: {
-    validators: [
+    rules: [
       {
-        name: 'expression',
+        validator: 'expression',
         id: 'START_BEFORE_END',
         propertyNames: ['startDate', 'endDate'],
         context: { expression: '!model.startDate || !model.endDate || model.startDate < model.endDate', messageTemplate: 'Start must be before end' },
       },
-      { name: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
+      { validator: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
     ],
     properties: {
-      reason: { displayName: 'Reason', validators: [{ name: 'required', condition: "model.kind === 'other'" }] },
+      reason: { displayName: 'Reason', rules: [{ validator: 'required', condition: "model.kind === 'other'" }] },
     },
   },
 };
@@ -118,7 +118,7 @@ describe('template-driven forms validate the model as a whole', () => {
 describe('template-driven forms: async rules across fields', () => {
   // Taken only in the acme domain: the async rule reads another field.
   const accountMetadata = {
-    Account: { properties: { login: { displayName: 'Login', validators: [{ name: 'available', async: true }] } } },
+    Account: { properties: { login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] } } },
   };
 
   class AccountHost {
@@ -176,7 +176,7 @@ describe('reactive forms: groups', () => {
     Order: {
       properties: {
         name: { displayName: 'Name', required: true },
-        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+        code: { displayName: 'Code', rules: [{ group: 'submit', rules: ['required'] }] },
       },
     },
   };
@@ -221,20 +221,20 @@ describe('reactive forms: groups', () => {
   it('takes a rule filter, alone or within a group', () => {
     const { builder, validators } = setUp();
     const ungrouped = builder.group({ ...order });
-    const ungroupedValidation = validators.validateFormGroup(ungrouped, () => ({ entity: order, entityType: 'Order' }), { ruleFilter: ({ validator }) => !validator.group });
+    const ungroupedValidation = validators.validateFormGroup(ungrouped, () => ({ entity: order, entityType: 'Order' }), { ruleFilter: (rule) => !rule.group });
     expect(keys(ungrouped.get('name')!.errors)).toEqual(['required_name']);
     expect(ungrouped.get('code')!.errors).toBeNull();
 
     const none = builder.group({ ...order });
     const noneValidation = validators.validateFormGroup(none, () => ({ entity: order, entityType: 'Order' }), {
       group: 'submit',
-      ruleFilter: ({ validator }) => validator.name !== 'required',
+      ruleFilter: ({ validator }) => validator !== 'required',
     });
     expect(none.get('name')!.errors).toBeNull();
     expect(none.get('code')!.errors).toBeNull();
 
     const form = builder.group({
-      code: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'code', { ruleFilter: ({ validator }) => !validator.group }),
+      code: validators.formControl('', () => ({ entity: order, entityType: 'Order' }), 'code', { ruleFilter: (rule) => !rule.group }),
     });
     expect(form.get('code')!.errors).toBeNull();
     ungroupedValidation.dispose();
@@ -265,7 +265,7 @@ describe('reactive forms: validateFormGroup', () => {
     const signup = {
       Signup: {
         properties: {
-          login: { displayName: 'Login', required: true, validators: [{ name: 'available', async: true }] },
+          login: { displayName: 'Login', required: true, rules: [{ validator: 'available', async: true }] },
           name: { displayName: 'Name' },
         },
       },
@@ -304,7 +304,7 @@ describe('reactive forms: validateFormGroup', () => {
     // The login is taken only in the acme domain: the rule reads another property, which only the form has changed.
     const account = {
       Account: {
-        properties: { login: { displayName: 'Login', validators: [{ name: 'available', async: true }] } },
+        properties: { login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] } },
       },
     };
     TestBed.resetTestingModule();

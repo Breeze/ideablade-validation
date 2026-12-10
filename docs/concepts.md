@@ -26,15 +26,16 @@ The core doesn't depend on any persistence layer either. What it needs from one,
 | Concept | What it is |
 |---|---|
 | **Model type** | A string that names the kind of object, such as `"Customer"`. Your data layer decides the names: Breeze's integration uses `entityType.shortName`; .NET uses the CLR type name by default. Metadata is keyed by model type. Where code has only a model to go on, it asks the registered **model type resolvers**. Validations that have no store of their own ask the **store resolvers** for `store(type)`. See [Resolvers](#resolvers). |
-| **Metadata** | JSON that lists, per model type, the model-level validators, property validators, conditions and inheritance (`extends`). A `global` section applies to all types. See [metadata.md](metadata.md). |
-| **Validator factory** | `{ name, fn(group, context) => Validator }`. You register factories through dependency injection (Angular providers, React provider props, .NET `IServiceCollection`) or as plain arrays. Metadata refers to validators by `name`. See [validators.md](validators.md). |
-| **Validator** | Validates one value. *Sync* validators return errors directly; *async* validators return an Observable (TS) or a Task (.NET). Several factories may share a name, one sync and one async; `"async": true` in metadata selects the async one. |
-| **Context** | A bag of values passed to the validator. It merges, in order: the per-call `options.context`, values from context providers, the model info (`model`, `modelType`, `propertyName`, `displayName`, `metadata`, `isClient`, `isServer`), and the validator's configured `context` from metadata. Message templates read from it: `%displayName% must be at most %maxLength% characters`. |
+| **Metadata** | JSON that lists, per model type, the model-level rules, property rules, conditions and inheritance (`extends`). A `global` section applies to all types. See [metadata.md](metadata.md). |
+| **Validator factory** | `{ name, fn(group, context) => Validator }`. You register factories through dependency injection (Angular providers, React provider props, .NET `IServiceCollection`) or as plain arrays. A rule in the metadata names the validator that enforces it (`"validator": "range"`). See [validators.md](validators.md). |
+| **Rule** | One entry in the metadata: the validator that enforces it, its settings and message (`context`), `id`, `group`, `condition` and `propertyNames`. In memory, each rule is a `RuleInfo`, with the property and model type it runs for; `getValidator()` returns its validator. |
+| **Validator** | The code that enforces a rule: it validates one value. *Sync* validators return errors directly; *async* validators return an Observable (TS) or a Task (.NET). Several factories may share a name, one sync and one async; `"async": true` in metadata selects the async one. |
+| **Context** | A bag of values passed to the validator. It merges, in order: the per-call `options.context`, values from context providers, the model info (`model`, `modelType`, `propertyName`, `displayName`, `metadata`, `isClient`, `isServer`), and the rule's `context` from metadata. Message templates read from it: `%displayName% must be at most %maxLength% characters`. |
 | **Context provider** | `{ contextFn(model, modelType) }`, registered in DI. Use it to make application services available to validators (the current user, a lookup cache…) without putting them in metadata. |
-| **Condition** | An expression on a validator: it runs only when the condition is truthy. On a model, a condition decides whether the model is validated at all during entity-store validation. See [expressions.md](expressions.md). |
-| **Group** | `{ "group": "submit", "validators": [...] }`. Groups let you run subsets of rules, for example only the rules for a workflow step. Choose them with `options.ruleFilter`, or the form integrations' `group`. Grouped validators also get distinct error keys (`required_submit_email`). |
+| **Condition** | An expression on a rule: it applies only when the condition is truthy. On a model, a condition decides whether the model is validated at all during entity-store validation. See [expressions.md](expressions.md). |
+| **Group** | `{ "group": "submit", "rules": [...] }`. Groups let you run subsets of rules, for example only the rules for a workflow step. Choose them with `options.ruleFilter`, or the form integrations' `group`. Grouped rules also get distinct error keys (`required_submit_email`). |
 | **Entity store** | Any source of entities: `{ entities$, getEntities? }`, or `{ changes$, entities(), getEntities? }` for sources that only signal changes. `validateEntityStore` re-validates whenever the entities change, the metadata changes, `options.event$` emits, or `revalidate()` is called, and it coalesces bursts of those changes ([coalescing](#coalescing)). Use `breezeEntityStore(manager)` for Breeze, `signalEntityStore` for Angular signals, and `createEntityStore` for anything else ([below](#writing-an-entity-store)). |
-| **ValidationError** | `key` (`name[_group]_property` for a property rule, `name[_group][_id]` for a model-level one; see [Error keys](metadata.md#error-keys)), `id` (from metadata, else `key`), `propertyNames`, `model`, `modelType`, `value`, `errorMessage`, and the full `context`. |
+| **ValidationError** | `key` (`validator[_group]_property` for a property rule, `validator[_group][_id]` for a model-level one; see [Error keys](metadata.md#error-keys)), `id` (from metadata, else `key`), `propertyNames`, `model`, `modelType`, `value`, `errorMessage`, and the full `context`. |
 
 ## Resolvers
 
@@ -102,9 +103,9 @@ A model-level rule can be about several properties, such as "the start date is b
 ```json
 {
   "Booking": {
-    "validators": [
+    "rules": [
       {
-        "name": "expression",
+        "validator": "expression",
         "id": "START_BEFORE_END",
         "propertyNames": ["startDate", "endDate"],
         "context": { "expression": "model.startDate < model.endDate", "messageTemplate": "The start must be before the end" }
@@ -122,24 +123,26 @@ The form integrations validate the whole model, with the current values of all f
 
 ## Rule filters
 
-A rule filter decides which rules run: pass `ruleFilter` in the options of any validation, Breeze's `validationOptions`, or a form integration. It is called once per rule with one object; return true to run the rule. Destructure what you need:
+A rule filter decides which rules run: pass `ruleFilter` in the options of any validation, Breeze's `validationOptions`, or a form integration. It is called once per rule with the rule, a `RuleInfo`; return true to run it. Use the rule, or destructure what you need:
 
 | Field | |
 |---|---|
-| `validator` | The rule: one validator entry in the metadata (`name`, `group`, `async`, `condition`, `context`, …) |
+| `validator` | The name of the validator that enforces the rule, such as `required` or `expression` |
+| `id`, `group`, `condition`, `context`, `async`, `propertyNames` | The rule's settings from the metadata |
 | `property` | The property, for a property rule. `undefined` for a model-level rule. |
 | `model` | The model type being validated (`modelType`, `parent`, …) |
 
 ```ts
-service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => !validator.group || validator.group === 'submit' });
+service.validateModelSync(order, 'Order', { ruleFilter: (rule) => !rule.group || rule.group === 'submit' });
+service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => validator !== 'breeze' });
 service.validateEntityStoreOneTime(store, { ruleFilter: ({ model }) => model.modelType !== 'Draft' });
 ```
 
-Pass `model` for rules shared between model types: global rules, and those a model inherits with `extends`, are the same objects for every model type that has them, so only `model` says which one they run for. It matters most where one filter covers many model types, such as entity store validation and `installBreezeValidators`.
+Use `model` for rules shared between model types: global rules, and those a model inherits with `extends`, come from the same metadata entry for every model type that has them, so only `model` says which one they run for. It matters most where one filter covers many model types, such as entity store validation and `installBreezeValidators`.
 
-**Only read what a filter gets.** `validator`, `property` and `model` are the live metadata that every validation uses, not copies: a change made in a filter would change the rules for everyone, from then on. Copying them for each call would cost too much, as a filter runs for every rule of every validation, on every keystroke in a form. In TypeScript, `RuleInfo`'s types are read-only all the way down (`ReadonlyMetadata<T>`), and they leave out `model.owner`, so an accidental write doesn't compile. In .NET, `RuleInfo` hands out read-only interfaces (`IReadOnlyValidatorMetadata`, `IReadOnlyPropertyMetadata`, `IReadOnlyModelMetadata`) that the metadata classes implement, without the settable configs or `Owner`. In both, a cast back still gets past them. Keep filters cheap for the same reason.
+**Only read what a filter gets.** The rule, its `property` and its `model` are the live metadata that every validation uses, not copies: a change made in a filter would change the rules for everyone, from then on. Copying them for each call would cost too much, as a filter runs for every rule of every validation, on every keystroke in a form. In TypeScript, a filter gets the rule as `ReadonlyMetadata<RuleInfo>`: read-only all the way down, without `model.owner`, so an accidental write doesn't compile. In .NET, it gets an `IReadOnlyRuleInfo`, whose `Property` and `Model` are read-only interfaces too (`IReadOnlyPropertyMetadata`, `IReadOnlyModelMetadata`), without the settable configs or `Owner`. In both, a cast back still gets past them. Keep filters cheap for the same reason.
 
-In the form integrations, a `group` comes first and the rule filter narrows its rules further. In .NET, `RuleFilter` gets a `RuleInfo` with `Validator`, `Property` and `Model`. The deprecated `predicate` (.NET: `Predicate`) still works: it takes the rule and the property as two arguments and gets no model. When both are set, `ruleFilter` wins.
+In the form integrations, a `group` comes first and the rule filter narrows its rules further. In .NET: `RuleFilter = r => r.Validator != "breeze"`.
 
 ## Showing errors: error visibility
 
@@ -333,7 +336,7 @@ const entityStore = createEntityStore({
 // Model type resolver: read the type from the model; return undefined for objects it doesn't know.
 const dbModelType: ModelTypeResolver = (model) => (model as { $type?: string } | null)?.$type;
 
-// Optional validator for the data layer's own rules. Reference it as { "global": { "validators": ["db"] } }.
+// Optional validator for the data layer's own rules. Use it in a rule: { "global": { "rules": ["db"] } }.
 const dbValidator = syncValidator('db', (model) => !model?.$type || db.isValid(model), 'The record is invalid');
 
 const service = createValidationService({

@@ -101,7 +101,7 @@ export function toRegExp(expression: unknown, flags?: string): RegExp {
 
 /**
  * Regular expression validator. Registered as `pattern` for use from JSON metadata:
- * `{ "name": "pattern", "context": { "expression": "^[A-Z]{3}$", "flags": "i" } }`. Empty values pass;
+ * `{ "validator": "pattern", "context": { "expression": "^[A-Z]{3}$", "flags": "i" } }`. Empty values pass;
  * non-string values are converted with `String()`.
  */
 export class RegExpValidator extends SyncValidator {

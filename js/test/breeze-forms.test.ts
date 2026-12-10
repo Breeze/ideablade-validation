@@ -30,12 +30,12 @@ function makeManager(): EntityManager {
 type Customer = Entity & { id: number; name: string; email: string; vip: boolean };
 
 const metadata = {
-  global: { validators: ['breeze'] },
+  global: { rules: ['breeze'] },
   Customer: {
     properties: {
       name: { displayName: 'Name' },
       // A rule that depends on a property no field shows.
-      email: { displayName: 'E-mail', validators: [{ name: 'required', condition: 'model.vip' }] },
+      email: { displayName: 'E-mail', rules: [{ validator: 'required', condition: 'model.vip' }] },
     },
   },
 };

@@ -12,10 +12,10 @@ describe('$schema and $comment in the metadata', () => {
   const metadata: ModelValidationMetadataMap = {
     $schema: '../node_modules/ideablade-validation/schema/validation-metadata.schema.json',
     $comment: ['The rules for people.', 'A second paragraph.'],
-    global: { $comment: 'Every model has an id.', validators: [{ $comment: 'id', name: 'expression', context: { expression: 'model.id != null', messageTemplate: 'Missing id' } }] },
+    global: { $comment: 'Every model has an id.', rules: [{ $comment: 'id', validator: 'expression', context: { expression: 'model.id != null', messageTemplate: 'Missing id' } }] },
     Person: {
       $comment: 'A person.',
-      validators: [{ $comment: 'Only during hiring.', group: 'hire', validators: ['required'] }],
+      rules: [{ $comment: 'Only during hiring.', group: 'hire', rules: ['required'] }],
       properties: {
         firstName: { $comment: 'As on the passport.', required: true },
       },
@@ -32,8 +32,8 @@ describe('$schema and $comment in the metadata', () => {
   it('change nothing about validation', () => {
     const service = createValidationService({ metadata });
 
-    expect(service.validateModelSync({ id: 1, firstName: 'Ann' }, 'Person', { ruleFilter: ({ validator }) => !validator.group })).toEqual([]);
-    expect(service.validateModelSync({ firstName: '' }, 'Person', { ruleFilter: ({ validator }) => !validator.group }).map((e) => e.errorMessage).sort()).toEqual([
+    expect(service.validateModelSync({ id: 1, firstName: 'Ann' }, 'Person', { ruleFilter: (rule) => !rule.group })).toEqual([]);
+    expect(service.validateModelSync({ firstName: '' }, 'Person', { ruleFilter: (rule) => !rule.group }).map((e) => e.errorMessage).sort()).toEqual([
       'Missing id',
       'firstName is required',
     ]);
@@ -45,7 +45,7 @@ describe('$schema and $comment in the metadata', () => {
       ([, def]) => def.properties && def.additionalProperties === false,
     );
 
-    expect(strict.map(([name]) => name).sort()).toEqual(['global', 'group', 'model', 'property', 'validator']);
+    expect(strict.map(([name]) => name).sort()).toEqual(['global', 'group', 'model', 'property', 'rule']);
     for (const [, def] of strict) {
       expect(def.properties).toHaveProperty(['$comment']);
     }

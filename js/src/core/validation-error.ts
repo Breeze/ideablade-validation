@@ -43,7 +43,7 @@ export class ValidationError {
 
   /** Stable identifier from the metadata (`id`), or the key if no id was configured. */
   get id(): string {
-    return this.validator.metadata?.id ?? this.key;
+    return this.validator.rule?.id ?? this.key;
   }
 
   /**

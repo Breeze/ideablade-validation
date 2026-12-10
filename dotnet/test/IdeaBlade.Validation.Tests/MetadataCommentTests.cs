@@ -16,11 +16,11 @@ public class MetadataCommentTests
           "$comment": ["The rules for people.", "A second paragraph."],
           "global": {
             "$comment": "Every model has an id.",
-            "validators": [{ "$comment": "id", "name": "expression", "context": { "expression": "model.id != null", "messageTemplate": "Missing id" } }]
+            "rules": [{ "$comment": "id", "validator": "expression", "context": { "expression": "model.id != null", "messageTemplate": "Missing id" } }]
           },
           "Person": {
             "$comment": "A person.",
-            "validators": [{ "$comment": "Only during hiring.", "group": "hire", "validators": ["required"] }],
+            "rules": [{ "$comment": "Only during hiring.", "group": "hire", "rules": ["required"] }],
             "properties": {
               "firstName": { "$comment": "As on the passport.", "required": true }
             }
@@ -41,7 +41,7 @@ public class MetadataCommentTests
     {
         var service = new ValidationService(new ValidationMetadata(
             new[] { ModelValidationMetadataMap.Parse(Metadata) }, DefaultValidators.All));
-        var options = new ValidationOptions { RuleFilter = r => r.Validator.Group == null };
+        var options = new ValidationOptions { RuleFilter = r => r.Group == null };
 
         Assert.Empty(service.ValidateModel(new Dictionary<string, object?> { ["id"] = 1, ["firstName"] = "Ann" }, "Person", options));
         Assert.Equal(

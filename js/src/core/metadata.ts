@@ -8,12 +8,12 @@ import {
   type ModelValidationMetadataLike,
   type ModelValidationMetadataMap,
   type PropertyValidationConfig,
-  type ValidatorConfig,
-  type ValidatorConfigLike,
-  type ValidatorGroupConfig,
-  type ValidatorOrGroupConfig,
+  type RuleConfig,
+  type RuleConfigLike,
+  type RuleGroupConfig,
+  type RuleOrGroupConfig,
   isModelTypeKey,
-  isValidatorGroupConfig,
+  isRuleGroupConfig,
 } from './metadata-config.js';
 import { type Validator, type ValidatorFactory, errorKey } from './validator.js';
 
@@ -27,28 +27,43 @@ export type ConditionContextResolver = (context: ValidationContext) => Validatio
 
 const identityResolver: ConditionContextResolver = (context) => context;
 
-/** Metadata describing one usage of a validator. */
-export class ValidatorMetadata {
-  readonly config: ValidatorConfig;
-  private validators = new Map<boolean, Validator>();
+/**
+ * One rule, as it runs for a model type: an entry in the metadata (or from a rule source, or a shorthand such as
+ * `required`) with the validator that enforces it, the validator's settings and message, and when it applies.
+ *
+ * Global rules, and rules inherited through `extends` or a property's `from`, are shared between model types in the
+ * metadata; each model type gets its own `RuleInfo`s for them, so {@link model} is always the model type the rule
+ * runs for.
+ */
+export class RuleInfo {
+  readonly config: RuleConfig;
+  private readonly instances = new Map<boolean, Validator>();
 
   constructor(
-    config: ValidatorConfigLike,
-    private readonly owner: ValidationMetadata,
-    private readonly groupConfig?: ValidatorGroupConfig,
+    config: RuleConfigLike,
+    /** The model type being validated. */
+    readonly model: ModelMetadata,
+    /** The property, for a property rule; undefined for a model-level rule. */
+    readonly property?: PropertyMetadata,
+    private readonly groupConfig?: RuleGroupConfig,
   ) {
-    this.config = typeof config === 'string' ? { name: config } : config;
-    if (!this.config.name) {
-      throw new ValidationConfigurationError(`Validator config lacks a name: ${JSON.stringify(config)}`);
+    this.config = typeof config === 'string' ? { validator: config } : config;
+    if (!this.config.validator) {
+      const where = describeWhere(model.modelType, property?.propertyName);
+      if ('name' in this.config) {
+        throw migrationError(where);
+      }
+      throw new ValidationConfigurationError(`A rule of ${where} names no validator: ${JSON.stringify(config)}`);
     }
+  }
+
+  /** The name of the validator that enforces the rule. */
+  get validator(): string {
+    return this.config.validator;
   }
 
   get id(): string | undefined {
     return this.config.id;
-  }
-
-  get name(): string {
-    return this.config.name;
   }
 
   get context(): Partial<ValidationContextBase> | undefined {
@@ -67,7 +82,7 @@ export class ValidatorMetadata {
     return this.config.condition;
   }
 
-  /** For a model-level validator: the properties its errors are about (`propertyNames` in the metadata). */
+  /** For a model-level rule: the properties its errors are about (`propertyNames` in the metadata). */
   get propertyNames(): readonly string[] | undefined {
     return this.config.propertyNames;
   }
@@ -80,7 +95,7 @@ export class ValidatorMetadata {
     }
     const resolved = contextResolver(context);
     try {
-      return !!this.owner.expressionEvaluator.evaluate(condition, {
+      return !!this.model.owner.expressionEvaluator.evaluate(condition, {
         ...resolved.expressionScope,
         context: resolved,
         model: resolved.model,
@@ -90,52 +105,54 @@ export class ValidatorMetadata {
       });
     } catch (e) {
       throw new ValidationConfigurationError(
-        `Condition '${condition}' failed for validator '${this.name}' and model type '${resolved.modelType}': ${(e as Error).message}`,
+        `Condition '${condition}' failed for validator '${this.validator}' and model type '${resolved.modelType}': ${(e as Error).message}`,
         { cause: e },
       );
     }
   }
 
-  /** Returns the validator instance (created once per metadata entry). */
+  /** Returns the validator that enforces the rule (created once per rule). */
   getValidator(): Validator {
-    const cached = this.validators.get(this.async);
+    const cached = this.instances.get(this.async);
     if (cached) {
       return cached;
     }
-    const factories = this.owner.validatorFactories.filter((f) => f.name === this.name);
+    const factories = this.model.owner.validatorFactories.filter((f) => f.name === this.validator);
     if (factories.length === 0) {
-      throw new ValidationConfigurationError(`No validator factory registered with name '${this.name}'.`);
+      throw new ValidationConfigurationError(`No validator factory registered with name '${this.validator}'.`);
     }
     // Several factories may share a name (e.g. a sync and an async 'unique' validator); pick by async-ness.
     const validator = factories.map((f) => f.fn(this.group, this.context)).find((v) => v.isAsync === this.async);
     if (!validator) {
       throw new ValidationConfigurationError(
-        `No ${this.async ? 'asynchronous' : 'synchronous'} validator registered with name '${this.name}'.`,
+        `No ${this.async ? 'asynchronous' : 'synchronous'} validator registered with name '${this.validator}'.`,
       );
     }
-    validator.metadata = this;
-    this.validators.set(this.async, validator);
+    validator.rule = this;
+    this.instances.set(this.async, validator);
     return validator;
   }
 }
 
-function toValidatorMetadata(configs: readonly ValidatorOrGroupConfig[] | undefined, owner: ValidationMetadata): ValidatorMetadata[] {
+/** A rule config with the group it is in, before it becomes a {@link RuleInfo} of a model type. */
+interface RuleEntry {
+  readonly config: RuleConfigLike;
+  readonly group?: RuleGroupConfig;
+}
+
+function toRuleEntries(configs: readonly RuleOrGroupConfig[] | undefined): RuleEntry[] {
   return (configs ?? []).flatMap((config) =>
-    isValidatorGroupConfig(config)
-      ? (config.validators ?? []).map((v) => new ValidatorMetadata(v, owner, config))
-      : [new ValidatorMetadata(config, owner)],
+    isRuleGroupConfig(config) ? (config.rules ?? []).map((rule) => ({ config: rule, group: config })) : [{ config }],
   );
 }
 
-/** Validators that apply to every model type. */
+/** Rules that apply to every model type. Each model type makes its own {@link RuleInfo}s of them. */
 export class GlobalMetadata {
-  readonly validators: readonly ValidatorMetadata[];
+  /** The global rules from all metadata maps. */
+  readonly ruleConfigs: readonly RuleOrGroupConfig[];
 
-  constructor(configs: GlobalMetadataConfig[], owner: ValidationMetadata) {
-    this.validators = toValidatorMetadata(
-      configs.flatMap((c) => c.validators ?? []),
-      owner,
-    );
+  constructor(configs: GlobalMetadataConfig[]) {
+    this.ruleConfigs = configs.flatMap((c) => c.rules ?? []);
   }
 }
 
@@ -147,16 +164,20 @@ export interface PropertyReference {
 
 /** Validation metadata for one property of a model. */
 export class PropertyMetadata {
-  private _validators?: ValidatorMetadata[];
+  private _rules?: RuleInfo[];
   private _resolvedConfigs?: readonly PropertyValidationConfig[];
   private resolving = false;
+  private readonly owner: ValidationMetadata;
 
   constructor(
     readonly propertyName: string,
     /** This property's own configs (merged from all metadata maps and `extends`), without the inherited `from` rules. */
     readonly configs: readonly PropertyValidationConfig[],
-    private readonly owner: ValidationMetadata,
-  ) {}
+    /** The model type the property belongs to. With `extends`, each model type has its own property metadata. */
+    readonly model: ModelMetadata,
+  ) {
+    this.owner = model.owner;
+  }
 
   /** The property whose rules this one inherits (`from`), if any. */
   get from(): PropertyReference | undefined {
@@ -204,27 +225,31 @@ export class PropertyMetadata {
     return lastDefined(this.resolvedConfigs.map((c) => c.displayName));
   }
 
-  get validators(): readonly ValidatorMetadata[] {
-    if (this._validators) {
-      return this._validators;
+  /** The property's rules: inherited (`from`), its own, and the shorthands (`required`, `minLength`, `maxLength`). */
+  get rules(): readonly RuleInfo[] {
+    if (this._rules) {
+      return this._rules;
     }
     const configs = this.resolvedConfigs;
-    const validators = configs.flatMap((c) => toValidatorMetadata(c.validators, this.owner));
-    const hasUngrouped = (name: string) => validators.some((v) => v.name === name && !v.group);
+    // Rule sources supply configs in code; the metadata maps were checked when they were loaded.
+    const where = describeWhere(this.model.modelType, this.propertyName);
+    configs.forEach((c) => checkRuleContainer(c, where));
+    const rules = configs.flatMap((c) => toRuleEntries(c.rules)).map((e) => new RuleInfo(e.config, this.model, this, e.group));
+    const hasUngrouped = (validator: string) => rules.some((r) => r.validator === validator && !r.group);
 
     const required = lastDefined(configs.map((c) => c.required));
     if (required && !hasUngrouped('required')) {
-      validators.push(new ValidatorMetadata({ name: 'required', id: 'REQUIRED' }, this.owner));
+      rules.push(new RuleInfo({ validator: 'required', id: 'REQUIRED' }, this.model, this));
     }
     const minLength = lastDefined(configs.map((c) => c.minLength));
     if (minLength != null && !hasUngrouped('minLength')) {
-      validators.push(new ValidatorMetadata({ name: 'minLength', id: 'MIN_LENGTH', context: { minLength } }, this.owner));
+      rules.push(new RuleInfo({ validator: 'minLength', id: 'MIN_LENGTH', context: { minLength } }, this.model, this));
     }
     const maxLength = lastDefined(configs.map((c) => c.maxLength));
     if (maxLength != null && !hasUngrouped('maxLength')) {
-      validators.push(new ValidatorMetadata({ name: 'maxLength', id: 'MAX_LENGTH', context: { maxLength } }, this.owner));
+      rules.push(new RuleInfo({ validator: 'maxLength', id: 'MAX_LENGTH', context: { maxLength } }, this.model, this));
     }
-    return (this._validators = validators);
+    return (this._rules = rules);
   }
 
   /** Reads this property's value from a model. */
@@ -235,7 +260,8 @@ export class PropertyMetadata {
 
 /** Validation metadata for a model type (an entity or any object). */
 export class ModelMetadata {
-  private _validators?: ValidatorMetadata[];
+  private _rules?: RuleInfo[];
+  private _ruleEntries?: RuleEntry[];
   private _properties?: PropertyMetadata[];
 
   constructor(
@@ -263,14 +289,20 @@ export class ModelMetadata {
     return this.owner.getModelMetadata(parentType);
   }
 
-  /** Model-level validators: global validators (or the parent's), followed by this model's own. */
-  get validators(): readonly ValidatorMetadata[] {
-    if (this._validators) {
-      return this._validators;
-    }
-    const inherited = this.parent ? this.parent.validators : this.owner.globalMetadata.validators;
-    const own = this.configs.flatMap((c) => toValidatorMetadata(c.validators, this.owner));
-    return (this._validators = [...inherited, ...own]);
+  /**
+   * Model-level rules: the global rules (or the parent's), followed by this model's own. Each is a {@link RuleInfo} of
+   * this model type, also those it shares with other model types.
+   */
+  get rules(): readonly RuleInfo[] {
+    return (this._rules ??= this.ruleEntries.map((e) => new RuleInfo(e.config, this, undefined, e.group)));
+  }
+
+  /** The configs of the model-level rules: global (or the parent's), then own. */
+  private get ruleEntries(): readonly RuleEntry[] {
+    return (this._ruleEntries ??= [
+      ...(this.parent ? this.parent.ruleEntries : toRuleEntries(this.owner.globalMetadata.ruleConfigs)),
+      ...this.configs.flatMap((c) => toRuleEntries(c.rules)),
+    ]);
   }
 
   /** Property metadata, including properties inherited through `extends`. Same-named properties are merged. */
@@ -287,7 +319,7 @@ export class ModelMetadata {
         byName.set(name, [...(byName.get(name) ?? []), propertyConfig]);
       }
     }
-    return (this._properties = [...byName].map(([name, configs]) => new PropertyMetadata(name, configs, this.owner)));
+    return (this._properties = [...byName].map(([name, configs]) => new PropertyMetadata(name, configs, this)));
   }
 
   getProperty(propertyName: string): PropertyMetadata | undefined {
@@ -300,7 +332,7 @@ export class ModelMetadata {
    * Throws a {@link ValidationConfigurationError} if two of the model's rules would report errors with the same key.
    * Errors are told apart by their key: error visibility, the form integrations and templates that track errors all
    * rely on it, and a second error with the same key is hidden or dropped without a word. The rules compared are the
-   * model's as they run: from every metadata map, the global validators, `extends` and `from`.
+   * model's as they run: from every metadata map, the global rules, `extends` and `from`.
    *
    * Two rules that both have a `condition` are not compared: they may never apply together, such as `required` when
    * one setting is on and `required` when it is off. The service reports the errors it actually gets with the same key
@@ -311,30 +343,30 @@ export class ModelMetadata {
     if (this.keysChecked) {
       return;
     }
-    const rules = new Map<string, { rule: ValidatorMetadata; propertyName?: string }[]>();
-    const add = (rule: ValidatorMetadata, propertyName?: string) => {
-      const key = errorKey(rule.name, rule.group, propertyName, rule.id);
-      rules.set(key, [...(rules.get(key) ?? []), { rule, propertyName }]);
+    const rules = new Map<string, RuleInfo[]>();
+    const add = (rule: RuleInfo) => {
+      const key = errorKey(rule.validator, rule.group, rule.property?.propertyName, rule.id);
+      rules.set(key, [...(rules.get(key) ?? []), rule]);
     };
-    this.validators.forEach((rule) => add(rule));
-    this.properties.forEach((property) => property.validators.forEach((rule) => add(rule, property.propertyName)));
+    this.rules.forEach(add);
+    this.properties.forEach((property) => property.rules.forEach(add));
 
     const clashes = [...rules]
-      .filter(([, same]) => same.length > 1 && same.some((r) => !r.rule.condition))
-      .map(([key, same]) => `'${key}' (${same.map((r) => describeRule(r.rule, r.propertyName)).join(', ')})`);
+      .filter(([, same]) => same.length > 1 && same.some((r) => !r.condition))
+      .map(([key, same]) => `'${key}' (${same.map(describeRule).join(', ')})`);
     if (clashes.length > 0) {
       throw new ValidationConfigurationError(
         `Model type '${this.modelType}' has rules whose errors would share a key, which is how errors are told apart: ` +
           `${clashes.join('; ')}. A model-level rule's 'id' is part of its key; a property rule's key is its validator ` +
           `name, group and property. Give the rules different ids or groups, or combine them into one rule. The rules ` +
-          `may come from several metadata maps, the global validators, 'extends' or 'from'.`,
+          `may come from several metadata maps, the global rules, 'extends' or 'from'.`,
       );
     }
     this.keysChecked = true;
   }
 
   getAsyncProperties(): PropertyMetadata[] {
-    return this.properties.filter((p) => p.validators.some((v) => v.async));
+    return this.properties.filter((p) => p.rules.some((r) => r.async));
   }
 
   /**
@@ -390,7 +422,7 @@ export interface RuleSource {
   readonly validators?: readonly ValidatorFactory[];
   /**
    * The rules of a property, or undefined when this source doesn't know the property. Return a config, possibly
-   * without validators, for every property the source knows: `from` reports a reference nobody knows as an error.
+   * without rules, for every property the source knows: `from` reports a reference nobody knows as an error.
    */
   getPropertyRules(modelType: string, propertyName: string): PropertyValidationConfig | undefined;
 }
@@ -410,7 +442,7 @@ export interface ValidationMetadataOptions {
  * The parsed validation metadata for all model types.
  *
  * Several metadata maps can be supplied; definitions of the same model type are merged
- * (validators and properties are concatenated, scalar settings such as `displayName` use the last value).
+ * (rules and properties are concatenated, scalar settings such as `displayName` use the last value).
  */
 export class ValidationMetadata {
   readonly validatorFactories: readonly ValidatorFactory[];
@@ -444,10 +476,7 @@ export class ValidationMetadata {
   }
 
   get globalMetadata(): GlobalMetadata {
-    return (this._global ??= new GlobalMetadata(
-      this.maps.map((m) => m.global ?? {}),
-      this,
-    ));
+    return (this._global ??= new GlobalMetadata(this.maps.map((m) => m.global ?? {})));
   }
 
   /** Model types with explicit metadata. */
@@ -457,7 +486,7 @@ export class ValidationMetadata {
 
   /**
    * Returns metadata for a model type. Types without explicit metadata get a metadata object
-   * containing only the global validators.
+   * containing only the global rules.
    */
   getModelMetadata(modelType: string): ModelMetadata {
     let model = this.models.get(modelType);
@@ -479,7 +508,9 @@ export class ValidationMetadata {
   /** Replaces the metadata (e.g. after loading it from the server) and notifies subscribers. */
   setMetadata(metadata: ModelValidationMetadataLike, suppressChangeEvent = false): void {
     const list = Array.isArray(metadata) ? metadata : [metadata];
-    this.maps = list.flatMap((m) => (Array.isArray(m) ? m : [m])).filter((m): m is ModelValidationMetadataMap => !!m);
+    const maps = list.flatMap((m) => (Array.isArray(m) ? m : [m])).filter((m): m is ModelValidationMetadataMap => !!m);
+    maps.forEach(checkFormat);
+    this.maps = maps;
     this.models.clear();
     this._global = undefined;
     if (!suppressChangeEvent) {
@@ -495,11 +526,74 @@ export class ValidationMetadata {
 }
 
 /** A rule as an error message names it: `property 'city': 'expression' (id 'CITY_FORMAT', group 'submit')`. */
-function describeRule(rule: ValidatorMetadata, propertyName?: string): string {
+function describeRule(rule: RuleInfo): string {
   const details = [rule.id ? `id '${rule.id}'` : '', rule.group ? `group '${rule.group}'` : '', rule.condition ? 'with a condition' : '']
     .filter(Boolean)
     .join(', ');
-  return `${propertyName ? `property '${propertyName}'` : 'model-level'}: '${rule.name}'${details ? ` (${details})` : ''}`;
+  const propertyName = rule.property?.propertyName;
+  return `${propertyName ? `property '${propertyName}'` : 'model-level'}: '${rule.validator}'${details ? ` (${details})` : ''}`;
+}
+
+/** Where in the metadata something is, for error messages: `model type 'Customer', property 'email'`. */
+function describeWhere(modelType: string, propertyName?: string): string {
+  return `model type '${modelType}'${propertyName ? `, property '${propertyName}'` : ''}`;
+}
+
+/** The error for metadata in the format before 0.4.0, which is not read. */
+function migrationError(where: string): ValidationConfigurationError {
+  return new ValidationConfigurationError(
+    `Validation metadata in the old format at ${where}: 'validators' is now 'rules' (IdeaBlade Validation 0.4.0); in a ` +
+      `rule, 'name' is now 'validator'. Open the metadata in IdeaBlade Validation Editor to migrate it.`,
+  );
+}
+
+/**
+ * Throws the migration error for metadata in the format before 0.4.0: a `validators` key, or a rule with `name` and
+ * no `validator`. Such metadata would otherwise validate nothing, without a word.
+ */
+function checkFormat(map: ModelValidationMetadataMap): void {
+  if (typeof map !== 'object') {
+    return;
+  }
+  if (map.global) {
+    checkRuleContainer(map.global, `'global'`);
+  }
+  for (const [modelType, model] of Object.entries(map)) {
+    if (!isModelTypeKey(modelType) || typeof model !== 'object' || model === null || Array.isArray(model)) {
+      continue;
+    }
+    const modelConfig = model as ModelValidationConfig;
+    checkRuleContainer(modelConfig, describeWhere(modelType));
+    for (const [propertyName, property] of Object.entries(modelConfig.properties ?? {})) {
+      if (typeof property === 'object' && property !== null) {
+        checkRuleContainer(property, describeWhere(modelType, propertyName));
+      }
+    }
+  }
+}
+
+/** Checks the format of something that has rules: `global`, a model type, a property. See {@link checkFormat}. */
+function checkRuleContainer(container: { readonly rules?: readonly RuleOrGroupConfig[] }, where: string): void {
+  if ('validators' in container) {
+    throw migrationError(where);
+  }
+  for (const entry of Array.isArray(container.rules) ? container.rules : []) {
+    if (isRuleGroupConfig(entry)) {
+      const groupWhere = `${where}, group '${entry.group}'`;
+      if ('validators' in entry) {
+        throw migrationError(groupWhere);
+      }
+      (Array.isArray(entry.rules) ? entry.rules : []).forEach((rule) => checkRule(rule, groupWhere));
+    } else {
+      checkRule(entry, where);
+    }
+  }
+}
+
+function checkRule(rule: RuleConfigLike, where: string): void {
+  if (typeof rule === 'object' && rule !== null && 'name' in rule && !('validator' in rule)) {
+    throw migrationError(`${where}, rule '${String((rule as { name: unknown }).name)}'`);
+  }
 }
 
 function lastDefined<T>(values: (T | undefined)[]): T | undefined {

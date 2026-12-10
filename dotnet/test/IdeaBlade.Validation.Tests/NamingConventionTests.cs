@@ -24,10 +24,10 @@ public class NamingConventionTests
 
     private const string Metadata = """
         {
-          "global": { "validators": ["dataAnnotations"] },
+          "global": { "rules": ["dataAnnotations"] },
           "Booking": {
-            "validators": [{
-              "name": "expression",
+            "rules": [{
+              "validator": "expression",
               "propertyNames": ["startDate", "endDate"],
               "context": { "expression": "model.startDate < model.endDate", "messageTemplate": "The stay must end after it starts" }
             }],

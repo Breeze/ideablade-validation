@@ -175,7 +175,7 @@ export class NameEditorComponent {
 | `modelType` | The model type resolvers. A string, or a function of the model. |
 | `group` | All rules. With a group, only that group's rules run, as in the other form integrations. |
 | `context` | Extra context for the validators. |
-| `ruleFilter` | All rules (within the group, if there is one). Return true to run a rule ([Rule filters](concepts.md#rule-filters)). `predicate` is its deprecated two-argument predecessor. |
+| `ruleFilter` | All rules (within the group, if there is one). Return true to run a rule ([Rule filters](concepts.md#rule-filters)). |
 | `debounce` | 300 ms, for async rules. |
 | `service` | `inject(ValidationService)`. |
 
@@ -212,7 +212,7 @@ All of these run every rule by default. Their `rules` argument picks fewer: a gr
 
 ```ts
 // The rules without a group, and the 'submit' group's.
-this.fv.validateFormGroup(this.form, () => ({ entity: this.order, entityType: 'Order' }), { ruleFilter: ({ validator }) => !validator.group || validator.group === 'submit' });
+this.fv.validateFormGroup(this.form, () => ({ entity: this.order, entityType: 'Order' }), { ruleFilter: ({ group }) => !group || group === 'submit' });
 ```
 
 ## Template-driven forms

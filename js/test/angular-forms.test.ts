@@ -17,8 +17,8 @@ const metadata = {
   Customer: {
     properties: {
       name: { displayName: 'Name', required: true, maxLength: 5 },
-      login: { displayName: 'Login', validators: [{ name: 'available', async: true }] },
-      code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+      login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] },
+      code: { displayName: 'Code', rules: [{ group: 'submit', rules: ['required'] }] },
     },
   },
   Note: {
@@ -26,10 +26,10 @@ const metadata = {
   },
   Period: {
     // Two model-level rules with the same validator name, both about `end`.
-    validators: [
-      { name: 'expression', id: 'END_SET', propertyNames: ['end'], context: { expression: '!!model.end', messageTemplate: 'End is required' } },
+    rules: [
+      { validator: 'expression', id: 'END_SET', propertyNames: ['end'], context: { expression: '!!model.end', messageTemplate: 'End is required' } },
       {
-        name: 'expression',
+        validator: 'expression',
         id: 'END_AFTER_START',
         propertyNames: ['end'],
         context: { expression: 'model.end > model.start', messageTemplate: 'End must follow start' },
@@ -167,7 +167,7 @@ describe('Template-driven forms', () => {
   });
 
   it('runs only the rules the form’s rule filter keeps, and re-validates when it changes', async () => {
-    fixture.componentInstance.ruleFilter = ({ validator }) => !validator.group;
+    fixture.componentInstance.ruleFilter = (rule) => !rule.group;
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();

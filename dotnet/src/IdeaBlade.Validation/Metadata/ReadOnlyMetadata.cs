@@ -2,29 +2,39 @@ using System.Collections.Generic;
 
 namespace IdeaBlade.Validation.Metadata
 {
-    // Read-only views of the metadata, for code that must only read it, such as a RuleFilter (RuleInfo). They are
-    // implemented by the metadata classes themselves, so handing them out copies nothing: they stop accidental writes
-    // at compile time, not a cast back to the class. They leave out what can be set or reaches it: the raw configs
-    // (ValidatorMetadata.Config, the Configs lists), ModelMetadata.Owner (the whole ValidationMetadata, with
-    // SetMetadata), and the validator instance. Add a member here when its class gets one a filter could need.
+    // Read-only views of the metadata, for code that must only read it, such as a RuleFilter. They are implemented by
+    // the metadata classes themselves, so handing them out copies nothing: they stop accidental writes at compile time,
+    // not a cast back to the class. They leave out what can be set or reaches it: the raw configs (RuleInfo.Config, the
+    // Configs lists), ModelMetadata.Owner (the whole ValidationMetadata, with SetMetadata), and the validator instance
+    // (RuleInfo.GetValidator). Add a member here when its class gets one a filter could need.
 
-    /// <summary>A read-only view of <see cref="ValidatorMetadata"/>: one rule in the metadata.</summary>
-    public interface IReadOnlyValidatorMetadata
+    /// <summary>
+    /// A read-only view of <see cref="RuleInfo"/>: one rule of a model type, what a <see cref="RuleFilter"/> decides on.
+    /// It is the live metadata that validation uses, not a copy.
+    /// </summary>
+    public interface IReadOnlyRuleInfo
     {
-        /// <summary>Optional stable identifier, reported as <see cref="ValidationError.Id"/>.</summary>
+        /// <summary>Optional stable identifier of the rule, reported as <see cref="ValidationError.Id"/>.</summary>
         string? Id { get; }
-        /// <summary>Registered validator name.</summary>
-        string Name { get; }
+        /// <summary>Name of the registered validator that enforces the rule.</summary>
+        string Validator { get; }
         /// <summary>The group the rule is in, if any.</summary>
         string? Group { get; }
-        /// <summary>True for an asynchronous validator.</summary>
+        /// <summary>True when the rule uses an asynchronous validator.</summary>
         bool IsAsync { get; }
         /// <summary>The rule's condition expression, if any.</summary>
         string? Condition { get; }
         /// <summary>For a model-level rule: the properties its errors are about.</summary>
         IReadOnlyList<string>? PropertyNames { get; }
-        /// <summary>The configured validator context (from the metadata).</summary>
+        /// <summary>The validator's settings for this rule, and the message template (<c>context</c> in the metadata).</summary>
         IReadOnlyDictionary<string, object?> Context { get; }
+        /// <summary>The property, for a property rule; null for a model-level rule.</summary>
+        IReadOnlyPropertyMetadata? Property { get; }
+        /// <summary>
+        /// The model type being validated. Global and inherited (<c>extends</c>, <c>from</c>) rules are configured once
+        /// for several model types; this is the one they run for.
+        /// </summary>
+        IReadOnlyModelMetadata Model { get; }
     }
 
     /// <summary>A read-only view of <see cref="PropertyMetadata"/>.</summary>
@@ -35,7 +45,7 @@ namespace IdeaBlade.Validation.Metadata
         /// <summary>The property whose rules this one inherits (<c>from</c>), if any.</summary>
         PropertyReference? From { get; }
         /// <summary>The property's rules, inherited ones included.</summary>
-        IReadOnlyList<IReadOnlyValidatorMetadata> Validators { get; }
+        IReadOnlyList<IReadOnlyRuleInfo> Rules { get; }
         /// <summary>Reads the property's value from a model.</summary>
         object? GetValue(object? model, NamingConvention? namingConvention = null);
     }
@@ -51,7 +61,7 @@ namespace IdeaBlade.Validation.Metadata
         /// <summary>The model type this one extends, if any.</summary>
         IReadOnlyModelMetadata? Parent { get; }
         /// <summary>Model-level rules: the global rules (or the parent's), followed by this model's own.</summary>
-        IReadOnlyList<IReadOnlyValidatorMetadata> Validators { get; }
+        IReadOnlyList<IReadOnlyRuleInfo> Rules { get; }
         /// <summary>Property metadata, including inherited properties.</summary>
         IReadOnlyList<IReadOnlyPropertyMetadata> Properties { get; }
         /// <summary>The metadata of one property, or null.</summary>

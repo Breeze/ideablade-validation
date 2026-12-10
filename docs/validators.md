@@ -64,7 +64,7 @@ export const multipleOf = { name: 'multipleOf', fn: (g, c) => new MultipleOfVali
 
 The validator function receives `(value, context)`. The `context` contains `model`, `modelType`, `propertyName`, `displayName`, `isClient`, `isServer`, your metadata `context` settings, values from context providers and options, and `expressionScope` (with `store`, when available). You can add values to `context` for use in the message, as `range` does with `%minValueText%`.
 
-A model-level validator can say which properties an error is about by setting `context.propertyNames`, as the metadata's `propertyNames` does. The forms show the error on those fields.
+A validator in a model-level rule can say which properties an error is about by setting `context.propertyNames`, as the metadata's `propertyNames` does. The forms show the error on those fields.
 
 ### Registering
 

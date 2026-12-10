@@ -5,6 +5,7 @@ import {
   type EntityInfo,
   createEntityStore,
   type ModelValidationMetadataMap,
+  RuleInfo,
   type RuleFilter,
   type RuleSource,
   SyncValidator,
@@ -20,25 +21,25 @@ import {
 } from '../src/index.js';
 
 const metadata: ModelValidationMetadataMap = {
-  global: { validators: [{ name: 'expression', id: 'HAS_ID', context: { expression: 'model.id != null', messageTemplate: 'Missing id' } }] },
+  global: { rules: [{ validator: 'expression', id: 'HAS_ID', context: { expression: 'model.id != null', messageTemplate: 'Missing id' } }] },
   Person: {
     properties: {
       firstName: { displayName: 'First name', required: true, maxLength: 10 },
-      email: { displayName: 'E-mail', validators: ['email'] },
-      age: { validators: [{ name: 'range', context: { minValue: 0, maxValue: 130 } }] },
-      phone: { validators: [{ name: 'phone', condition: 'model.country === "US"' }] },
+      email: { displayName: 'E-mail', rules: ['email'] },
+      age: { rules: [{ validator: 'range', context: { minValue: 0, maxValue: 130 } }] },
+      phone: { rules: [{ validator: 'phone', condition: 'model.country === "US"' }] },
     },
   },
   Employee: {
     extends: 'Person',
-    validators: [
+    rules: [
       {
-        name: 'expression',
+        validator: 'expression',
         context: { expression: 'model.endDate == null || model.endDate > model.startDate', messageTemplate: 'End must follow start' },
       },
     ],
     properties: {
-      employeeNo: { displayName: 'Employee #', validators: [{ group: 'hire', validators: ['required'] }] },
+      employeeNo: { displayName: 'Employee #', rules: [{ group: 'hire', rules: ['required'] }] },
     },
   },
 };
@@ -59,16 +60,16 @@ describe('model type resolvers', () => {
 describe('from: inheriting the rules of another property', () => {
   const base = {
     Customer: {
-      validators: [{ name: 'expression', context: { expression: 'false', messageTemplate: 'model rule' } }],
+      rules: [{ validator: 'expression', context: { expression: 'false', messageTemplate: 'model rule' } }],
       properties: {
-        email: { displayName: 'E-mail', required: true, validators: ['email'] },
+        email: { displayName: 'E-mail', required: true, rules: ['email'] },
         name: { displayName: 'Name', maxLength: 5 },
         phone: { required: true },
       },
     },
   };
 
-  it('inherits the validators and displayName of the referenced property, not the other rules of its model', () => {
+  it('inherits the rules and displayName of the referenced property, not the other rules of its model', () => {
     const service = createValidationService({
       metadata: [base, { CustomerEdit: { properties: { email: { from: 'Customer' }, label: { from: 'Customer.name' } } } }],
     });
@@ -85,7 +86,7 @@ describe('from: inheriting the rules of another property', () => {
     expect(service.validateModelSync({ email: 'a@b.co' }, 'CustomerEdit').map((e) => e.errorMessage)).toEqual(['Mail must be at most 3 characters']);
   });
 
-  it('adds its own validators after the inherited ones, including grouped and async validators', async () => {
+  it('adds its own rules after the inherited ones, including grouped and async rules', async () => {
     const service = createValidationService({
       metadata: [
         base,
@@ -94,9 +95,9 @@ describe('from: inheriting the rules of another property', () => {
             properties: {
               email: {
                 from: 'Customer',
-                validators: [
-                  { name: 'expression', context: { expression: "!value || value.endsWith('.com')", messageTemplate: '%displayName% must be a .com address' } },
-                  { group: 'signup', validators: [{ name: 'notTaken', async: true }] },
+                rules: [
+                  { validator: 'expression', context: { expression: "!value || value.endsWith('.com')", messageTemplate: '%displayName% must be a .com address' } },
+                  { group: 'signup', rules: [{ validator: 'notTaken', async: true }] },
                 ],
               },
             },
@@ -106,8 +107,8 @@ describe('from: inheriting the rules of another property', () => {
       validators: [asyncValidator('notTaken', async (v) => v !== 'taken@b.org', '%displayName% is taken')],
     });
 
-    // Inherited first (email, then the required shorthand), then the own validators; all use the inherited displayName.
-    expect(service.validationMetadata.getModelMetadata('CustomerEdit').getProperty('email')!.validators.map((v) => [v.name, v.group ?? null])).toEqual([
+    // Inherited first (email, then the required shorthand), then the own rules; all use the inherited displayName.
+    expect(service.validationMetadata.getModelMetadata('CustomerEdit').getProperty('email')!.rules.map((r) => [r.validator, r.group ?? null])).toEqual([
       ['email', null],
       ['expression', null],
       ['notTaken', 'signup'],
@@ -123,8 +124,8 @@ describe('from: inheriting the rules of another property', () => {
       ['notTaken_signup_email', 'E-mail is taken'],
     ]);
 
-    // The extra validators belong to CustomerEdit only; the source property is unchanged.
-    expect(service.validationMetadata.getModelMetadata('Customer').getProperty('email')!.validators.map((v) => v.name)).toEqual(['email', 'required']);
+    // The extra rules belong to CustomerEdit only; the source property is unchanged.
+    expect(service.validationMetadata.getModelMetadata('Customer').getProperty('email')!.rules.map((r) => r.validator)).toEqual(['email', 'required']);
   });
 
   it('follows chains, and reports cycles and unknown references', () => {
@@ -144,7 +145,7 @@ describe('from: inheriting the rules of another property', () => {
     const shout = { name: 'shout', fn: () => new SyncValidator('shout', undefined, (v) => v === String(v).toUpperCase(), { messageTemplate: '%displayName% must be upper case' }) };
     const source: RuleSource = {
       validators: [shout],
-      getPropertyRules: (type, prop) => (type === 'Server' && prop === 'code' ? { displayName: 'Server code', validators: ['shout'] } : undefined),
+      getPropertyRules: (type, prop) => (type === 'Server' && prop === 'code' ? { displayName: 'Server code', rules: ['shout'] } : undefined),
     };
     const service = createValidationService({
       metadata: { Form: { properties: { code: { from: 'Server' }, label: { from: 'Server.code', displayName: 'Label' } } } },
@@ -158,7 +159,7 @@ describe('from: inheriting the rules of another property', () => {
 });
 
 describe('a single model in a store', () => {
-  const tagMetadata = { Tag: { properties: { name: { displayName: 'Name', validators: ['unique'] } } } };
+  const tagMetadata = { Tag: { properties: { name: { displayName: 'Name', rules: ['unique'] } } } };
   const tags = [{ kind: 'Tag', name: 'a' }, { kind: 'Tag', name: 'b' }];
 
   it("sees its siblings in the service's entity store, for either store shape", () => {
@@ -214,7 +215,7 @@ describe('ValidationService (sync)', () => {
     expect(errors[0].propertyNames).toEqual(['firstName']);
   });
 
-  it('runs global validators for every model type, including unknown types', () => {
+  it('runs global rules for every model type, including unknown types', () => {
     expect(service.validateModelSync({}, 'Unknown').map((e) => e.id)).toEqual(['HAS_ID']);
   });
 
@@ -223,7 +224,7 @@ describe('ValidationService (sync)', () => {
     expect(service.validateModelSync({ ...validPerson, phone: 'x' }, 'Person').map((e) => e.key)).toEqual(['phone_phone']);
   });
 
-  it('inherits validators and properties through extends without duplicating global validators', () => {
+  it('inherits rules and properties through extends without duplicating global rules', () => {
     const errors = service.validateModelSync({ firstName: '', startDate: new Date(2024, 1, 1), endDate: new Date(2023, 1, 1) }, 'Employee');
     expect(errors.map((e) => e.errorMessage).sort()).toEqual(['Employee # is required', 'End must follow start', 'First name is required', 'Missing id']);
   });
@@ -231,9 +232,9 @@ describe('ValidationService (sync)', () => {
   it('filters by group with a rule filter', () => {
     const employee = { ...validPerson, startDate: new Date() };
     expect(service.validateModelSync(employee, 'Employee')).toHaveLength(1); // grouped validators run by default
-    const hireOnly = service.validateModelSync(employee, 'Employee', { ruleFilter: ({ validator }) => validator.group === 'hire' });
+    const hireOnly = service.validateModelSync(employee, 'Employee', { ruleFilter: (rule) => rule.group === 'hire' });
     expect(hireOnly.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
-    const noGroups = service.validateModelSync(employee, 'Employee', { ruleFilter: ({ validator }) => !validator.group });
+    const noGroups = service.validateModelSync(employee, 'Employee', { ruleFilter: (rule) => !rule.group });
     expect(noGroups).toEqual([]);
   });
 
@@ -264,28 +265,31 @@ describe('ValidationService (sync)', () => {
   it('types what a rule filter gets as read-only, all the way down', () => {
     // Checked by the typecheck: each @ts-expect-error fails it if the write compiles. The config, context, owner and
     // method-result writes compile against the classes themselves; the rest the classes already make read-only.
-    const writes: RuleFilter = ({ validator, property, model }) => {
-      // @ts-expect-error the validator's config
-      validator.config.condition = 'false';
-      // @ts-expect-error the validator's context
-      validator.context!.messageTemplate = 'changed';
+    const writes: RuleFilter = (rule) => {
+      const { property, model } = rule;
+      // @ts-expect-error the rule's config
+      rule.config.condition = 'false';
+      // @ts-expect-error the rule's context
+      rule.context!.messageTemplate = 'changed';
       // @ts-expect-error a property's configs
       property!.configs[0]!.displayName = 'changed';
-      // @ts-expect-error the model's validators
-      model.validators.push(validator);
+      // @ts-expect-error the model's rules
+      model.rules.push(rule);
       // @ts-expect-error a property reached through a method
       model.getProperty('firstName')!.configs[0]!.displayName = 'changed';
       // @ts-expect-error the whole metadata, with setMetadata
       model.owner.setMetadata({});
       // @ts-expect-error an array a method returns, mutable on the class
       model.getAsyncProperties().length = 0;
-      // @ts-expect-error the parent's validators
-      model.parent!.validators[0] = validator;
+      // @ts-expect-error the parent's rules
+      model.parent!.rules[0] = rule;
+      // @ts-expect-error a validator the rule creates
+      rule.getValidator().rule = undefined;
       return true;
     };
     // Reading still works, and the live metadata is what validation sees.
-    const reads: RuleFilter = ({ validator, property, model }) =>
-      !!validator.name && validator.propertyNames?.length !== 0 && (property?.propertyName ?? '') !== 'x' && model.modelType !== '';
+    const reads: RuleFilter = ({ validator, propertyNames, property, model }) =>
+      !!validator && propertyNames?.length !== 0 && (property?.propertyName ?? '') !== 'x' && model.modelType !== '';
     expect(service.validateModelSync({ ...validPerson }, 'Person', { ruleFilter: reads })).toEqual([]);
     expect(typeof writes).toBe('function');
   });
@@ -296,23 +300,15 @@ describe('ValidationService (sync)', () => {
     expect(errors.map((e) => e.errorMessage)).toEqual(['Missing id']);
   });
 
-  it('still takes the deprecated predicate, and prefers ruleFilter when both are set', async () => {
-    const employee = { ...validPerson, startDate: new Date() };
-    expect(service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group })).toEqual([]);
-    expect(await firstValueFrom(service.validateModelAsync(employee, 'Employee', { predicate: (v) => !v.group }))).toEqual([]);
-    const both = service.validateModelSync(employee, 'Employee', { predicate: (v) => !v.group, ruleFilter: ({ validator }) => validator.group === 'hire' });
-    expect(both.map((e) => e.key)).toEqual(['required_hire_employeeNo']);
-  });
-
   it('gives model-level rules with an id a key of their own', () => {
     const s = createValidationService({
       metadata: {
         X: {
-          validators: [
-            { name: 'expression', id: 'A_SET', context: { expression: '!!model.a' } },
-            { name: 'expression', id: 'B_SET', propertyNames: ['b'], context: { expression: '!!model.b' } },
-            { group: 'submit', validators: [{ name: 'expression', id: 'C_SET', context: { expression: '!!model.c' } }] },
-            { name: 'expression', context: { expression: '!!model.d' } },
+          rules: [
+            { validator: 'expression', id: 'A_SET', context: { expression: '!!model.a' } },
+            { validator: 'expression', id: 'B_SET', propertyNames: ['b'], context: { expression: '!!model.b' } },
+            { group: 'submit', rules: [{ validator: 'expression', id: 'C_SET', context: { expression: '!!model.c' } }] },
+            { validator: 'expression', context: { expression: '!!model.d' } },
           ],
           properties: { a: { required: true } },
         },
@@ -330,12 +326,12 @@ describe('ValidationService (sync)', () => {
   });
 
   it('throws a configuration error for unknown validators', () => {
-    const s = createValidationService({ metadata: { X: { validators: ['nope'] } } });
+    const s = createValidationService({ metadata: { X: { rules: ['nope'] } } });
     expect(() => s.validateModelSync({}, 'X')).toThrow(ValidationConfigurationError);
   });
 
   it('throws a configuration error for failing conditions', () => {
-    const s = createValidationService({ metadata: { X: { validators: [{ name: 'required', condition: 'model.a.b' }] } } });
+    const s = createValidationService({ metadata: { X: { rules: [{ validator: 'required', condition: 'model.a.b' }] } } });
     expect(() => s.validateModelSync({}, 'X')).toThrow(/Condition 'model.a.b' failed/);
   });
 
@@ -344,10 +340,10 @@ describe('ValidationService (sync)', () => {
       metadata: {
         X: {
           properties: {
-            plain: { validators: ['required'] },
-            trimmed: { validators: [{ name: 'required', context: { trim: true } }] },
-            empty: { validators: [{ name: 'required', context: { allowEmptyString: true } }] },
-            both: { validators: [{ name: 'required', context: { allowEmptyString: true, trim: true } }] },
+            plain: { rules: ['required'] },
+            trimmed: { rules: [{ validator: 'required', context: { trim: true } }] },
+            empty: { rules: [{ validator: 'required', context: { allowEmptyString: true } }] },
+            both: { rules: [{ validator: 'required', context: { allowEmptyString: true, trim: true } }] },
           },
         },
       },
@@ -368,7 +364,7 @@ describe('ValidationService (sync)', () => {
 
   it('turns exceptions in validators into validation errors', () => {
     const s = createValidationService({
-      metadata: { X: { validators: ['boom'] } },
+      metadata: { X: { rules: ['boom'] } },
       validators: [syncValidator('boom', () => { throw new Error('kaboom'); })],
     });
     const [error] = s.validateModelSync({}, 'X');
@@ -378,7 +374,7 @@ describe('ValidationService (sync)', () => {
   it('merges context from context providers and options', () => {
     const fn = vi.fn((_v: unknown, ctx: { tenant: string; user: string }) => ctx.tenant === 'acme' && ctx.user === 'bob');
     const s = createValidationService({
-      metadata: { X: { properties: { a: { validators: ['ctx'] } } } },
+      metadata: { X: { properties: { a: { rules: ['ctx'] } } } },
       validators: [syncValidator('ctx', fn as never)],
       contextProviders: [{ contextFn: () => ({ tenant: 'acme' }) }],
     });
@@ -387,7 +383,7 @@ describe('ValidationService (sync)', () => {
 
   it('exposes expression scope functions to conditions and expressions', () => {
     const s = createValidationService({
-      metadata: { X: { properties: { code: { validators: [{ name: 'expression', context: { expression: 'isKnown(value)' } }] } } } },
+      metadata: { X: { properties: { code: { rules: [{ validator: 'expression', context: { expression: 'isKnown(value)' } }] } } } },
       expressionScope: { isKnown: (v: string) => v === 'A' },
     });
     expect(s.validateModelSync({ code: 'A' }, 'X')).toEqual([]);
@@ -403,10 +399,120 @@ describe('ValidationService (sync)', () => {
   });
 });
 
+describe('rules: the 0.4.0 metadata format', () => {
+  const migrate = /'validators' is now 'rules' \(IdeaBlade Validation 0\.4\.0\); in a rule, 'name' is now 'validator'\. Open the metadata in IdeaBlade Validation Editor/;
+  const load = (metadata: unknown) => () => createValidationService({ metadata: metadata as ModelValidationMetadataMap });
+  const expectMigrationError = (metadata: unknown, where: string) => {
+    expect(load(metadata)).toThrow(ValidationConfigurationError);
+    expect(load(metadata)).toThrow(migrate);
+    expect(load(metadata)).toThrow(where);
+  };
+
+  it('throws the migration error for metadata in the old format, saying where', () => {
+    expectMigrationError({ global: { validators: ['breeze'] } }, `'global'`);
+    expectMigrationError({ Order: { validators: ['required'] } }, `model type 'Order'`);
+    expectMigrationError({ Order: { properties: { code: { validators: ['required'] } } } }, `model type 'Order', property 'code'`);
+    expectMigrationError({ Order: { rules: [{ group: 'submit', validators: ['required'] }] } }, `model type 'Order', group 'submit'`);
+    expectMigrationError({ Order: { rules: [{ name: 'expression', context: { expression: 'true' } }] } }, `model type 'Order', rule 'expression'`);
+    expectMigrationError(
+      { Order: { properties: { code: { rules: [{ group: 'submit', rules: [{ name: 'required' }] }] } } } },
+      `model type 'Order', property 'code', group 'submit', rule 'required'`,
+    );
+    expectMigrationError({ global: { rules: [{ name: 'breeze' }] } }, `'global', rule 'breeze'`);
+  });
+
+  it('throws it when metadata in the old format is set or added later, and for a rule source', () => {
+    const service = createValidationService();
+    expect(() => service.validationMetadata.setMetadata({ Order: { validators: ['required'] } } as never)).toThrow(migrate);
+    expect(() => service.validationMetadata.addMetadata({ Order: { rules: [{ name: 'required' }] } } as never)).toThrow(migrate);
+
+    const oldSource: RuleSource = { getPropertyRules: () => ({ validators: ['required'] }) as never };
+    const withSource = createValidationService({ metadata: { OrderEdit: { properties: { code: { from: 'Order' } } } }, ruleSources: [oldSource] });
+    expect(() => withSource.validateModelSync({}, 'OrderEdit')).toThrow(/model type 'OrderEdit', property 'code'.*'validators' is now 'rules'/);
+  });
+
+  it('reads the new format, and still takes a bare validator name for a rule with its defaults', () => {
+    const service = createValidationService({ metadata: { Order: { properties: { code: { rules: ['required', { validator: 'maxLength', context: { maxLength: 2 } }] } } } } });
+    expect(service.validateModelSync({ code: '' }, 'Order').map((e) => e.key)).toEqual(['required_code']);
+    expect(service.validateModelSync({ code: 'abc' }, 'Order').map((e) => e.key)).toEqual(['maxLength_code']);
+  });
+
+  it('throws for a rule that names no validator', () => {
+    const service = createValidationService({ metadata: { Order: { rules: [{ id: 'X' } as never] } } });
+    expect(() => service.validateModelSync({}, 'Order')).toThrow(/A rule of model type 'Order' names no validator/);
+  });
+
+  it('gives each model type its own RuleInfos, whose model is the model being validated, for global and inherited rules', () => {
+    const service = createValidationService({
+      metadata: [metadata, { EmployeeEdit: { properties: { firstName: { from: 'Employee' } } } }],
+    });
+    const person = service.validationMetadata.getModelMetadata('Person');
+    const employee = service.validationMetadata.getModelMetadata('Employee');
+    const edit = service.validationMetadata.getModelMetadata('EmployeeEdit');
+
+    // The global HAS_ID rule: one RuleInfo per model type.
+    const hasId = (rules: readonly RuleInfo[]) => rules.find((r) => r.id === 'HAS_ID')!;
+    expect(hasId(person.rules).model).toBe(person);
+    expect(hasId(employee.rules).model).toBe(employee);
+    expect(hasId(employee.rules)).not.toBe(hasId(person.rules));
+    expect(hasId(person.rules)).toBeInstanceOf(RuleInfo);
+    expect(hasId(person.rules).property).toBeUndefined();
+
+    // Person's firstName rules, inherited through extends and through from.
+    const firstName = (model: typeof person) => model.getProperty('firstName')!;
+    for (const model of [person, employee, edit]) {
+      expect(firstName(model).model).toBe(model);
+      expect(firstName(model).rules.map((r) => r.validator)).toEqual(['required', 'maxLength']);
+      for (const rule of firstName(model).rules) {
+        expect(rule.model).toBe(model);
+        expect(rule.property).toBe(firstName(model));
+      }
+    }
+    expect(firstName(employee).rules[0]).not.toBe(firstName(person).rules[0]);
+    // Every model-level rule of Employee, including the global one, runs for Employee.
+    expect(employee.rules.every((r) => r.model === employee)).toBe(true);
+  });
+
+  it('creates the validator of a RuleInfo once, from the factory with its validator name and async flag', () => {
+    const sync = syncValidator('available', () => true);
+    const async = asyncValidator('available', () => Promise.resolve(true));
+    const service = createValidationService({
+      metadata: { Account: { properties: { login: { rules: ['available', { validator: 'available', async: true, id: 'FREE', context: { messageTemplate: 'taken' } }] } } } },
+      validators: [sync, async],
+    });
+    const [syncRule, asyncRule] = service.validationMetadata.getModelMetadata('Account').getProperty('login')!.rules;
+
+    const validator = syncRule.getValidator();
+    expect(validator.name).toBe('available');
+    expect(validator.isAsync).toBe(false);
+    expect(validator.rule).toBe(syncRule);
+    expect(syncRule.getValidator()).toBe(validator);
+
+    expect(asyncRule.validator).toBe('available');
+    expect(asyncRule.async).toBe(true);
+    expect(asyncRule.id).toBe('FREE');
+    expect(asyncRule.getValidator().isAsync).toBe(true);
+    expect(asyncRule.getValidator().rule).toBe(asyncRule);
+    expect(asyncRule.getValidator().context?.messageTemplate).toBe('taken');
+  });
+
+  it('filters rules by their validator name, property and model', () => {
+    const service = createValidationService({ metadata });
+    const employee = { firstName: '', startDate: new Date(2024, 1, 1), endDate: new Date(2023, 1, 1) };
+    const messages = (ruleFilter: RuleFilter) => service.validateModelSync(employee, 'Employee', { ruleFilter }).map((e) => e.errorMessage).sort();
+
+    expect(messages(({ validator }) => validator !== 'expression')).toEqual(['Employee # is required', 'First name is required']);
+    expect(messages(({ validator }) => validator === 'expression')).toEqual(['End must follow start', 'Missing id']);
+    expect(messages(({ property }) => property?.propertyName === 'firstName')).toEqual(['First name is required']);
+    expect(messages(({ model }) => model.modelType !== 'Employee')).toEqual([]);
+    expect(messages((rule) => !rule.group)).toEqual(['End must follow start', 'First name is required', 'Missing id']);
+  });
+});
+
 describe('ValidationService (async)', () => {
   const lookup = vi.fn((value: string) => of(value !== 'taken').pipe(delay(5)));
   const service = createValidationService({
-    metadata: { User: { properties: { login: { required: true, validators: [{ name: 'available', async: true }] } } } },
+    metadata: { User: { properties: { login: { required: true, rules: [{ validator: 'available', async: true }] } } } },
     validators: [asyncValidator('available', lookup, '%displayName% is taken')],
   });
 
@@ -425,7 +531,7 @@ describe('ValidationService (async)', () => {
     const sync = vi.fn((v: string) => v !== 'x');
     const slow = vi.fn((v: string) => of(v !== 'y').pipe(delay(1)));
     const s = createValidationService({
-      metadata: { X: { properties: { a: { validators: ['s', { name: 'a', async: true }] } } } },
+      metadata: { X: { properties: { a: { rules: ['s', { validator: 'a', async: true }] } } } },
       validators: [syncValidator('s', sync), asyncValidator('a', slow)],
     });
     await lastValueFrom(s.validate({ a: 'x' }, 'X'));
@@ -445,7 +551,7 @@ describe('ValidationService (async)', () => {
         return v;
       },
     };
-    const s = createValidationService({ metadata: { X: { validators: ['both'] } }, validators: [both] });
+    const s = createValidationService({ metadata: { X: { rules: ['both'] } }, validators: [both] });
     expect(s.hasAsyncValidators('X')).toBe(true);
 
     expect(s.validateModelSync({}, 'X')).toHaveLength(1);
@@ -477,7 +583,7 @@ describe('ValidationService (async)', () => {
 
   it('accepts promises and treats rejections as failures', async () => {
     const s = createValidationService({
-      metadata: { X: { properties: { a: { validators: [{ name: 'p', async: true }], b: undefined } as never } } },
+      metadata: { X: { properties: { a: { rules: [{ validator: 'p', async: true }], b: undefined } as never } } },
       validators: [asyncValidator('p', (v) => (v === 'bad' ? Promise.reject(new Error('down')) : Promise.resolve(true)))],
     });
     expect(await firstValueFrom(s.validateModelAsync({ a: 'ok' }, 'X'))).toEqual([]);
@@ -487,7 +593,7 @@ describe('ValidationService (async)', () => {
   it('times out slow async validators and continues without errors', async () => {
     const onAsyncTimeout = vi.fn();
     const s = createValidationService({
-      metadata: { X: { properties: { a: { validators: [{ name: 'slow', async: true }] } } } },
+      metadata: { X: { properties: { a: { rules: [{ validator: 'slow', async: true }] } } } },
       validators: [asyncValidator('slow', () => of(false).pipe(delay(200)))],
       asyncTimeout: 20,
       onAsyncTimeout,
@@ -498,7 +604,7 @@ describe('ValidationService (async)', () => {
 
   it('emits the sync errors when async validators time out', async () => {
     const s = createValidationService({
-      metadata: { X: { properties: { a: { required: true, validators: [{ name: 'slow', async: true }] } } } },
+      metadata: { X: { properties: { a: { required: true, rules: [{ validator: 'slow', async: true }] } } } },
       validators: [asyncValidator('slow', () => of(false).pipe(delay(200)))],
       asyncTimeout: 20,
     });
@@ -510,10 +616,10 @@ describe('ValidationService (entity store)', () => {
   const md: ModelValidationMetadataMap = {
     Order: {
       condition: '!model.isArchived',
-      properties: { number: { required: true, validators: ['unique'] } },
-      validators: [
+      properties: { number: { required: true, rules: ['unique'] } },
+      rules: [
         {
-          name: 'expression',
+          validator: 'expression',
           context: { expression: "store('OrderLine').some(l => l.orderId === model.id)", messageTemplate: 'Order %model.number% has no lines' },
         },
       ],
@@ -562,7 +668,7 @@ describe('ValidationService (entity store)', () => {
 
   it('reports pending while async validators run, then their errors', async () => {
     const service = createValidationService({
-      metadata: { Account: { properties: { login: { validators: [{ name: 'available', async: true }] } } } },
+      metadata: { Account: { properties: { login: { rules: [{ validator: 'available', async: true }] } } } },
       validators: [asyncValidator('available', () => of(false).pipe(delay(10)), '%displayName% is taken')],
     });
     const store = entityStoreOf([{ entityType: 'Account', entity: { login: 'taken' } }]);
@@ -591,9 +697,9 @@ describe('ValidationService (entity store)', () => {
 describe('error keys are unique per model', () => {
   const twoExpressions = (a: object, b: object): ModelValidationMetadataMap => ({
     Order: {
-      validators: [
-        { name: 'expression', ...a, context: { expression: 'model.a', messageTemplate: 'A' } },
-        { name: 'expression', ...b, context: { expression: 'model.b', messageTemplate: 'B' } },
+      rules: [
+        { validator: 'expression', ...a, context: { expression: 'model.a', messageTemplate: 'A' } },
+        { validator: 'expression', ...b, context: { expression: 'model.b', messageTemplate: 'B' } },
       ],
     },
   });
@@ -616,9 +722,9 @@ describe('error keys are unique per model', () => {
       Order: {
         properties: {
           code: {
-            validators: [
-              { name: 'expression', id: 'X', context: { expression: 'model.code != 1' } },
-              { name: 'expression', context: { expression: 'model.code != 2' }, ...second },
+            rules: [
+              { validator: 'expression', id: 'X', context: { expression: 'model.code != 1' } },
+              { validator: 'expression', context: { expression: 'model.code != 2' }, ...second },
             ],
           },
         },
@@ -634,9 +740,9 @@ describe('error keys are unique per model', () => {
         Order: {
           properties: {
             code: {
-              validators: [
-                { name: 'expression', context: { expression: 'model.code != 1' } },
-                { group: 'submit', validators: [{ name: 'expression', context: { expression: 'model.code != 2' } }] },
+              rules: [
+                { validator: 'expression', context: { expression: 'model.code != 1' } },
+                { group: 'submit', rules: [{ validator: 'expression', context: { expression: 'model.code != 2' } }] },
               ],
             },
           },
@@ -647,15 +753,15 @@ describe('error keys are unique per model', () => {
     expect(grouped.validateModelSync({ code: 2 }, 'Order').map((e) => e.key)).toEqual(['expression_submit_code']);
   });
 
-  it('compares the rules as they run: merged maps, global validators, extends and from', () => {
-    const required = { validators: ['required'] };
+  it('compares the rules as they run: merged maps, global rules, extends and from', () => {
+    const required = { rules: ['required'] };
     // The same rule in two metadata maps, such as the server's and the client's.
     const merged = createValidationService({ metadata: [{ Order: { properties: { code: required } } }, { Order: { properties: { code: required } } }] });
     expect(() => merged.validateModelSync({}, 'Order')).toThrow(/'required_code'/);
 
     // A model's own rule repeating a global one.
-    const hasId = { name: 'expression', id: 'HAS_ID', context: { expression: 'model.id' } };
-    const global = createValidationService({ metadata: { global: { validators: [hasId] }, Order: { validators: [hasId] } } });
+    const hasId = { validator: 'expression', id: 'HAS_ID', context: { expression: 'model.id' } };
+    const global = createValidationService({ metadata: { global: { rules: [hasId] }, Order: { rules: [hasId] } } });
     expect(() => global.validateModelSync({}, 'Order')).toThrow(/'expression_HAS_ID'/);
 
     // A derived type repeating its parent's property rule. The parent itself is fine.
@@ -671,8 +777,8 @@ describe('error keys are unique per model', () => {
   });
 
   it('leaves two rules that both have a condition to the validation, which reports keys that do clash', () => {
-    const rule = (condition?: string) => ({ name: 'required', ...(condition ? { condition } : {}) });
-    const metadata = (a?: string, b?: string): ModelValidationMetadataMap => ({ Order: { properties: { code: { validators: [rule(a), rule(b)] } } } });
+    const rule = (condition?: string) => ({ validator: 'required', ...(condition ? { condition } : {}) });
+    const metadata = (a?: string, b?: string): ModelValidationMetadataMap => ({ Order: { properties: { code: { rules: [rule(a), rule(b)] } } } });
 
     // A rule without a condition clashes whenever the other one applies.
     expect(() => createValidationService({ metadata: metadata(undefined, 'model.big') }).validateModelSync({}, 'Order')).toThrow(/'required_code'/);
@@ -705,7 +811,7 @@ describe('error keys are unique per model', () => {
     };
     const onDuplicateErrorKey = vi.fn();
     const service = createValidationService({
-      metadata: { global: { validators: ['named'] }, Order: { properties: { code: { required: true } } } },
+      metadata: { global: { rules: ['named'] }, Order: { properties: { code: { required: true } } } },
       validators: [named],
       onDuplicateErrorKey,
     });
@@ -718,8 +824,8 @@ describe('error keys are unique per model', () => {
   it('warns once per model type and key by default', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const rule = { name: 'required', condition: 'true' };
-      const service = createValidationService({ metadata: { WarnedOrder: { properties: { code: { validators: [rule, rule] } } } } });
+      const rule = { validator: 'required', condition: 'true' };
+      const service = createValidationService({ metadata: { WarnedOrder: { properties: { code: { rules: [rule, rule] } } } } });
       service.validateModelSync({}, 'WarnedOrder');
       service.validateModelSync({}, 'WarnedOrder');
       expect(warn).toHaveBeenCalledOnce();
@@ -738,9 +844,9 @@ describe('error keys are unique per model', () => {
 
   it('checks a type again when metadata added later gives it a clashing rule', () => {
     // Such as the server's metadata, added at sign-in, for a type the client's metadata already had.
-    const service = createValidationService({ metadata: { Order: { properties: { code: { validators: ['required'] } } } } });
+    const service = createValidationService({ metadata: { Order: { properties: { code: { rules: ['required'] } } } } });
     expect(service.validateModelSync({}, 'Order').map((e) => e.key)).toEqual(['required_code']);
-    service.validationMetadata.addMetadata({ Order: { properties: { code: { validators: ['required'] } } } });
+    service.validationMetadata.addMetadata({ Order: { properties: { code: { rules: ['required'] } } } });
     expect(() => service.validateModelSync({}, 'Order')).toThrow(/'required_code'/);
   });
 });
@@ -750,21 +856,21 @@ describe('default validators', () => {
     metadata: {
       T: {
         properties: {
-          ssn: { validators: ['social'] },
-          fein: { validators: ['fein'] },
-          zip: { validators: ['zipCode'] },
-          email: { validators: ['email'] },
-          amount: { validators: ['currency'] },
-          count: { validators: ['numeric'] },
-          code: { validators: [{ name: 'numeric', context: { allowLeadingZeros: true } }] },
-          price: { validators: [{ name: 'numeric', context: { allowDecimals: true } }] },
-          int: { validators: ['integer'] },
-          dob: { validators: [{ name: 'dateRange', context: { minValue: 'now-150y', maxValue: 'today' } }] },
-          when: { validators: ['date'] },
-          end: { validators: [{ name: 'compare', context: { other: 'start', op: '>=' } }] },
-          state: { validators: [{ name: 'invalidValues', context: { values: ['XX', '/^Z/'] } }] },
-          color: { validators: [{ name: 'validValues', context: { values: ['red', 'green'] } }] },
-          sku: { validators: [{ name: 'pattern', context: { expression: '^[A-Z]{3}-\\d+$' } }] },
+          ssn: { rules: ['social'] },
+          fein: { rules: ['fein'] },
+          zip: { rules: ['zipCode'] },
+          email: { rules: ['email'] },
+          amount: { rules: ['currency'] },
+          count: { rules: ['numeric'] },
+          code: { rules: [{ validator: 'numeric', context: { allowLeadingZeros: true } }] },
+          price: { rules: [{ validator: 'numeric', context: { allowDecimals: true } }] },
+          int: { rules: ['integer'] },
+          dob: { rules: [{ validator: 'dateRange', context: { minValue: 'now-150y', maxValue: 'today' } }] },
+          when: { rules: ['date'] },
+          end: { rules: [{ validator: 'compare', context: { other: 'start', op: '>=' } }] },
+          state: { rules: [{ validator: 'invalidValues', context: { values: ['XX', '/^Z/'] } }] },
+          color: { rules: [{ validator: 'validValues', context: { values: ['red', 'green'] } }] },
+          sku: { rules: [{ validator: 'pattern', context: { expression: '^[A-Z]{3}-\\d+$' } }] },
           tags: { required: true, minLength: 1 },
         },
       },
@@ -821,7 +927,7 @@ describe('default validators', () => {
   });
 
   it('range formats bounds in messages', () => {
-    const s = createValidationService({ metadata: { T: { properties: { n: { displayName: 'N', validators: [{ name: 'range', context: { minValue: 1, maxValue: 5 } }] } } } } });
+    const s = createValidationService({ metadata: { T: { properties: { n: { displayName: 'N', rules: [{ validator: 'range', context: { minValue: 1, maxValue: 5 } }] } } } } });
     expect(s.validateModelSync({ n: 9 }, 'T')[0].errorMessage).toBe('N must be between 1 and 5');
   });
 });

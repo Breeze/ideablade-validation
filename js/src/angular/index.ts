@@ -398,7 +398,7 @@ export function injectFormValidators(): FormValidators {
 }
 
 /**
- * Which rules a reactive form or control runs: a validator group, or a group and a rule filter. A string is a group.
+ * Which rules a reactive form or control runs: a rule group, or a group and a rule filter. A string is a group.
  * Without either, all rules run.
  */
 export type FormRules = string | { group?: string; ruleFilter?: RuleFilter };
@@ -419,8 +419,8 @@ function filterOf(rules: { group?: string; ruleFilter?: RuleFilter }): RuleFilte
  */
 function asyncRulesAbout(propertyName: string, ruleFilter: RuleFilter): RuleFilter {
   return (rule) => {
-    const { validator, property } = rule;
-    return validator.async && ruleFilter(rule) && (property ? property.propertyName === propertyName : !!validator.propertyNames?.includes(propertyName));
+    const { property } = rule;
+    return rule.async && ruleFilter(rule) && (property ? property.propertyName === propertyName : !!rule.propertyNames?.includes(propertyName));
   };
 }
 
@@ -845,7 +845,7 @@ export class ValidationFormDirective implements OnChanges {
   readonly validationModel = input<unknown>();
   /** The model type. Optional when a model type resolver (such as `breezeModelType`) recognizes the model. */
   readonly validationModelType = input<string>();
-  /** Validator group; only the rules of that group run. Default: all rules. */
+  /** Rule group; only the rules of that group run. Default: all rules. */
   readonly validationGroup = input<string>();
   /** Decides which rules run, within the group if there is one. Default: all rules. */
   readonly validationRuleFilter = input<RuleFilter>();
@@ -992,7 +992,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
   readonly validationModelType = input<string>();
   /** The property; defaults to the control's `name`. */
   readonly validationPropertyName = input<string>();
-  /** Validator group; defaults to the form's. */
+  /** Rule group; defaults to the form's. */
   readonly validationGroup = input<string>();
   /** Rule filter; defaults to the form's. */
   readonly validationRuleFilter = input<RuleFilter>();
