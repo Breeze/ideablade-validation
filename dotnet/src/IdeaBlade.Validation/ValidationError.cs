@@ -33,7 +33,7 @@ namespace IdeaBlade.Validation
         public ValidatorBase Validator { get; }
 
         /// <summary>Stable identifier from the metadata (<c>id</c>), or the key if no id was configured.</summary>
-        public string Id => Validator.Metadata?.Id ?? Key;
+        public string Id => Validator.Rule?.Id ?? Key;
         /// <summary>
         /// The properties the error is about, as the model names them (<c>StateId</c>; see <see cref="NamingConvention"/>).
         /// For a property rule, the property. For a model-level rule, the properties it names (<c>propertyNames</c> in the

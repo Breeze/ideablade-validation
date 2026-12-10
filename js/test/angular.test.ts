@@ -32,8 +32,8 @@ const metadata = {
   Person: {
     properties: {
       name: { displayName: 'Name', required: true },
-      login: { validators: [{ name: 'available', async: true }] },
-      tenantCode: { validators: ['tenantCheck', { name: 'expression', context: { expression: 'startsWithTenant(value)' } }] },
+      login: { rules: [{ validator: 'available', async: true }] },
+      tenantCode: { rules: ['tenantCheck', { validator: 'expression', context: { expression: 'startsWithTenant(value)' } }] },
     },
   },
 };
@@ -71,9 +71,9 @@ describe('Angular providers', () => {
 
   it('passes onDuplicateErrorKey to the service', () => {
     const reported: string[] = [];
-    const rule = { name: 'required', condition: 'true' };
+    const rule = { validator: 'required', condition: 'true' };
     const injector = createInjector([
-      provideValidation({ metadata: { Order: { properties: { code: { validators: [rule, rule] } } } }, onDuplicateErrorKey: ({ key }) => reported.push(key) }),
+      provideValidation({ metadata: { Order: { properties: { code: { rules: [rule, rule] } } } }, onDuplicateErrorKey: ({ key }) => reported.push(key) }),
     ]);
     injector.get(ValidationService).validateModelSync({}, 'Order');
     expect(reported).toEqual(['required_code']);
@@ -91,7 +91,7 @@ describe('Angular providers', () => {
   it("FormValidators use the service's entity store, so unique works in a form control", () => {
     const tags = [{ kind: 'Tag', name: 'a' }];
     const injector = createInjector([
-      provideValidation({ metadata: { Tag: { properties: { name: { displayName: 'Name', validators: ['unique'] } } } } }),
+      provideValidation({ metadata: { Tag: { properties: { name: { displayName: 'Name', rules: ['unique'] } } } } }),
     ]);
     const forms = injector.get(FormValidators);
     const model = { kind: 'Tag', name: '' };

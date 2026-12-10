@@ -3,12 +3,12 @@
  *
  * @example
  * {
- *   "global": { "validators": ["breeze"] },
+ *   "global": { "rules": ["breeze"] },
  *   "Customer": {
  *     "condition": "!model.isArchived",
- *     "validators": [{ "name": "expression", "context": { "expression": "model.orders.length > 0", "messageTemplate": "A customer needs an order" } }],
+ *     "rules": [{ "validator": "expression", "context": { "expression": "model.orders.length > 0", "messageTemplate": "A customer needs an order" } }],
  *     "properties": {
- *       "email": { "displayName": "E-mail", "required": true, "maxLength": 100, "validators": ["email"] }
+ *       "email": { "displayName": "E-mail", "required": true, "maxLength": 100, "rules": ["email"] }
  *     }
  *   }
  * }
@@ -18,58 +18,59 @@ import type { ValidationContextBase } from './context.js';
 /** `$comment` in the metadata: a string, or an array of strings for one paragraph each. */
 export type MetadataComment = string | string[];
 
-export interface ValidatorConfig {
+/** One rule in the metadata: the validator that enforces it, its settings and message, and when it applies. */
+export interface RuleConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
-  /** Registered validator name. */
-  name: string;
-  /** Optional stable identifier reported as `ValidationError.id`. */
+  /** Name of the registered validator that enforces the rule. */
+  validator: string;
+  /** Optional stable identifier of the rule, reported as `ValidationError.id`. */
   id?: string;
-  /** Validator configuration and message template. */
+  /** The validator's settings for this rule, and the message template. */
   context?: Partial<ValidationContextBase>;
-  /** True to select the asynchronous validator registered under `name`. */
+  /** True to use the asynchronous validator registered under the `validator` name. */
   async?: boolean;
-  /** Expression; the validator only runs when it evaluates truthy. */
+  /** Expression; the rule only applies when it evaluates truthy. */
   condition?: string;
   /**
-   * For a model-level validator: the properties its errors are about, such as `["startDate", "endDate"]` for a
+   * For a model-level rule: the properties its errors are about, such as `["startDate", "endDate"]` for a
    * rule that compares them. Reported as `ValidationError.propertyNames`, so a form shows the error on each of
    * those fields.
    */
   propertyNames?: string[];
 }
 
-/** A validator name or full config. */
-export type ValidatorConfigLike = string | ValidatorConfig;
+/** A validator name (a rule with that validator's defaults) or a full rule. */
+export type RuleConfigLike = string | RuleConfig;
 
-/** A named group of validators, e.g. validators that only run during a particular workflow step. */
-export interface ValidatorGroupConfig {
+/** A named group of rules, e.g. rules that only apply during a particular workflow step. */
+export interface RuleGroupConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
   group: string;
-  validators: ValidatorConfigLike[];
+  rules: RuleConfigLike[];
 }
 
-export type ValidatorOrGroupConfig = ValidatorConfigLike | ValidatorGroupConfig;
+export type RuleOrGroupConfig = RuleConfigLike | RuleGroupConfig;
 
 export interface PropertyValidationConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   readonly $comment?: MetadataComment;
   /**
    * Inherit the rules of another model type's property: `"Customer"` for the property of the same name, or
-   * `"Customer.email"`. The property gets that property's validators and `displayName`, from the metadata and from
+   * `"Customer.email"`. The property gets that property's rules and `displayName`, from the metadata and from
    * the registered rule sources (such as Breeze's metadata); its own settings are added on top. Typical for view
    * models that edit some of an entity's properties.
    */
   readonly from?: string;
   readonly displayName?: string;
-  /** Shorthand for the `required` validator. */
+  /** Shorthand for a rule with the `required` validator (id `REQUIRED`). */
   readonly required?: boolean;
-  /** Shorthand for the `minLength` validator. */
+  /** Shorthand for a rule with the `minLength` validator (id `MIN_LENGTH`). */
   readonly minLength?: number;
-  /** Shorthand for the `maxLength` validator. */
+  /** Shorthand for a rule with the `maxLength` validator (id `MAX_LENGTH`). */
   readonly maxLength?: number;
-  readonly validators?: ValidatorOrGroupConfig[];
+  readonly rules?: RuleOrGroupConfig[];
 }
 
 export interface PropertyValidationConfigMap {
@@ -79,10 +80,10 @@ export interface PropertyValidationConfigMap {
 export interface ModelValidationConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   readonly $comment?: MetadataComment;
-  /** Name of another model type whose validators and properties are inherited. */
+  /** Name of another model type whose rules and properties are inherited. */
   readonly extends?: string;
-  /** Model-level validators; they receive the whole model as value. */
-  readonly validators?: ValidatorOrGroupConfig[];
+  /** Model-level rules; their validators receive the whole model as value. */
+  readonly rules?: RuleOrGroupConfig[];
   readonly properties?: PropertyValidationConfigMap;
   /** Expression; models for which it is falsy are skipped when validating an entity store. */
   readonly condition?: string;
@@ -91,8 +92,8 @@ export interface ModelValidationConfig {
 export interface GlobalMetadataConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
-  /** Validators applied to every model type. */
-  validators?: ValidatorOrGroupConfig[];
+  /** Rules applied to every model type. */
+  rules?: RuleOrGroupConfig[];
 }
 
 /**
@@ -114,6 +115,6 @@ export function isModelTypeKey(key: string): boolean {
 /** One or more metadata maps (arrays may be nested one level, as produced by multi providers). */
 export type ModelValidationMetadataLike = ModelValidationMetadataMap | (ModelValidationMetadataMap | ModelValidationMetadataMap[])[];
 
-export function isValidatorGroupConfig(config: unknown): config is ValidatorGroupConfig {
-  return typeof config === 'object' && config !== null && !!(config as ValidatorGroupConfig).group;
+export function isRuleGroupConfig(config: unknown): config is RuleGroupConfig {
+  return typeof config === 'object' && config !== null && !!(config as RuleGroupConfig).group;
 }

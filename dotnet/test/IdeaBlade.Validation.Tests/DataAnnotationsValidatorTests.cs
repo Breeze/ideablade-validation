@@ -27,8 +27,8 @@ public class DataAnnotationsValidatorTests
 
     private const string Metadata = """
         {
-          "global": { "validators": ["dataAnnotations"] },
-          "Address": { "properties": { "stateId": { "validators": [{ "name": "expression", "context": { "expression": "value !== '00000000-0000-0000-0000-000000000000'", "messageTemplate": "%displayName% is required" } }] } } }
+          "global": { "rules": ["dataAnnotations"] },
+          "Address": { "properties": { "stateId": { "rules": [{ "validator": "expression", "context": { "expression": "value !== '00000000-0000-0000-0000-000000000000'", "messageTemplate": "%displayName% is required" } }] } } }
         }
         """;
 
@@ -63,7 +63,7 @@ public class DataAnnotationsValidatorTests
     {
         var services = new ServiceCollection();
         services.AddIdeaBladeValidation(v => v
-            .AddMetadataJson("""{ "global": { "validators": ["breeze"] } }""")
+            .AddMetadataJson("""{ "global": { "rules": ["breeze"] } }""")
             .AddDataAnnotations("breeze"));
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
@@ -87,9 +87,9 @@ public class PropertyNamesTests
                 ModelValidationMetadataMap.Parse("""
                     {
                       "Booking": {
-                        "validators": [
-                          { "name": "expression", "id": "START_BEFORE_END", "propertyNames": ["startDate", "endDate"], "context": { "expression": "model.startDate < model.endDate", "messageTemplate": "Start must be before end" } },
-                          { "name": "expression", "id": "MODEL_WIDE", "context": { "expression": "false", "messageTemplate": "Model-wide" } }
+                        "rules": [
+                          { "validator": "expression", "id": "START_BEFORE_END", "propertyNames": ["startDate", "endDate"], "context": { "expression": "model.startDate < model.endDate", "messageTemplate": "Start must be before end" } },
+                          { "validator": "expression", "id": "MODEL_WIDE", "context": { "expression": "false", "messageTemplate": "Model-wide" } }
                         ],
                         "properties": { "note": { "required": true } }
                       }
@@ -134,7 +134,7 @@ public class ManyErrorsTests
     public async Task AnAsyncValidatorCanReportSeveralErrors()
     {
         var service = new ValidationService(new ValidationMetadata(
-            new[] { ModelValidationMetadataMap.Parse("""{ "T": { "validators": [{ "name": "twoErrors", "async": true }] } }""") },
+            new[] { ModelValidationMetadataMap.Parse("""{ "T": { "rules": [{ "validator": "twoErrors", "async": true }] } }""") },
             DefaultValidators.All.Append(new ValidatorFactory("twoErrors", (g, c) => new TwoErrorsAsync(g, c)))));
 
         var errors = await service.ValidateModelAsync(new Dictionary<string, object?>(), "T");

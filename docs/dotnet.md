@@ -68,7 +68,7 @@ public class OrdersController(ValidationService validation) : ControllerBase
 | `HasAsyncValidators(modelType, ruleFilter)` | |
 | `event ModelValidated` | Raised after each model validation |
 
-`ValidationOptions` has `RuleFilter`, `Context`, `ConditionContextResolver`, `Store`, and `ExpressionScope`, the same meanings as in TS ([concepts.md](concepts.md)). `RuleFilter` gets a `RuleInfo` with `Validator`, `Property` (null for a model-level rule) and `Model`: `r => r.Validator.Group == null`. They are read-only views (`IReadOnlyValidatorMetadata`, `IReadOnlyPropertyMetadata`, `IReadOnlyModelMetadata`) of the live metadata, not copies: a filter must only read it, and the views leave out what can be set, such as the configs and `Owner` ([Rule filters](concepts.md#rule-filters)). `Predicate` is its obsolete two-argument predecessor.
+`ValidationOptions` has `RuleFilter`, `Context`, `ConditionContextResolver`, `Store`, and `ExpressionScope`, the same meanings as in TS ([concepts.md](concepts.md)). `RuleFilter` gets the rule as an `IReadOnlyRuleInfo`: `Validator` (the validator's name), `Id`, `Group`, `Condition`, `Context`, `Property` (null for a model-level rule) and `Model`, as in `r => r.Group == null`. It is a read-only view of the live metadata, not a copy, and so are its `Property` and `Model` (`IReadOnlyPropertyMetadata`, `IReadOnlyModelMetadata`): a filter must only read them, and the views leave out what can be set, such as the configs and `Owner` ([Rule filters](concepts.md#rule-filters)).
 
 `ValidationError` has `Key`, `Id`, `PropertyNames` (the properties it is about, as the model names them: a property rule's property, or those a model-level rule names in `propertyNames`), `MetadataPropertyNames` (the same, as the metadata names them), `IsFor(propertyName)`, `Value`, `ErrorMessage`, `GetErrorMessage(displayName)` and `Context`. `errors.HasErrors()` and `errors.Success()` are extension methods.
 
@@ -163,15 +163,15 @@ That knowledge is in two places an AI coding assistant can read: the rules (`sto
 
 `DataAnnotationsValidator` runs a model's data annotations (`[Required]`, `[StringLength]`, any `ValidationAttribute`, and `IValidatableObject`) as a model-level validator. It works on any CLR object and doesn't depend on Breeze. Each failure is a `ValidationError` like any other: its key is named after the attribute and the property as the metadata names it (`required_city`, `stringLength_zipcode`, the same keys as Breeze's on the client), `PropertyNames` holds the CLR property, and its message is the annotation's own. The metadata's name comes from the [naming convention](#property-names).
 
-Reference it from the metadata, usually as a global validator. If your client uses Breeze, register it as `breeze` to pair it with the client's `breeze` validator: Breeze builds its client-side rules from these same annotations, so one metadata entry runs them on both sides.
+Use it in a rule in the metadata, usually a global one. If your client uses Breeze, register it as `breeze` to pair it with the client's `breeze` validator: Breeze builds its client-side rules from these same annotations, so one metadata entry runs them on both sides.
 
 ```csharp
 services.AddIdeaBladeValidation(v => v
-    .AddMetadataFile("validation.metadata.json")   // { "global": { "validators": ["breeze"] }, ... }
+    .AddMetadataFile("validation.metadata.json")   // { "global": { "rules": ["breeze"] }, ... }
     .AddDataAnnotations("breeze"));
 ```
 
-> **In TempHire:** [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json) has `{ "global": { "validators": ["breeze"] } }`, and [`TempHirePersistenceManager`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Persistence/TempHirePersistenceManager.cs) turns the errors into the Breeze `EntityError`s a failed save reports to the client.
+> **In TempHire:** [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json) has `{ "global": { "rules": ["breeze"] } }`, and [`TempHirePersistenceManager`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Persistence/TempHirePersistenceManager.cs) turns the errors into the Breeze `EntityError`s a failed save reports to the client.
 
 ## Writing validators
 

@@ -39,7 +39,7 @@ const metadata = {
       firstName: { from: 'StaffingResource', displayName: 'First name' },
       middleName: { from: 'StaffingResource', displayName: 'Middle name' },
       surname: { from: 'StaffingResource.lastName', displayName: 'Last name' },
-      nickname: { validators: [{ name: 'notTaken', async: true }] },
+      nickname: { rules: [{ validator: 'notTaken', async: true }] },
     },
   },
 };
@@ -122,19 +122,19 @@ describe('validateWithMetadata (Signal Forms) with from + breezeRuleSource', () 
 describe('validateWithMetadata (Signal Forms): rules across fields', () => {
   const bookingMetadata = {
     Booking: {
-      validators: [
+      rules: [
         {
-          name: 'expression',
+          validator: 'expression',
           propertyNames: ['startDate', 'endDate'],
           context: { expression: '!model.startDate || !model.endDate || model.startDate < model.endDate', messageTemplate: 'Start must be before end' },
         },
-        { name: 'expression', id: 'GOOD_NOTE', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
-        { name: 'expression', id: 'SHORT_NOTE', context: { expression: 'model.note.length <= 5', messageTemplate: 'The note is too long' } },
+        { validator: 'expression', id: 'GOOD_NOTE', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
+        { validator: 'expression', id: 'SHORT_NOTE', context: { expression: 'model.note.length <= 5', messageTemplate: 'The note is too long' } },
       ],
       properties: {
-        reason: { displayName: 'Reason', validators: [{ name: 'required', condition: "model.kind === 'other'" }] },
+        reason: { displayName: 'Reason', rules: [{ validator: 'required', condition: "model.kind === 'other'" }] },
         // Taken only in the acme domain: the async rule reads another field.
-        login: { displayName: 'Login', validators: [{ name: 'available', async: true }] },
+        login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] },
       },
     },
   };
@@ -230,7 +230,7 @@ describe('validateWithMetadata (Signal Forms): groups', () => {
     Order: {
       properties: {
         name: { displayName: 'Name', required: true },
-        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+        code: { displayName: 'Code', rules: [{ group: 'submit', rules: ['required'] }] },
       },
     },
   };
@@ -259,7 +259,7 @@ describe('validateWithMetadata (Signal Forms): groups', () => {
   });
 
   it('runs only the rules the rule filter keeps', () => {
-    const orderForm = createForm({ ruleFilter: ({ validator }) => !validator.group });
+    const orderForm = createForm({ ruleFilter: (rule) => !rule.group });
     expect(kinds(orderForm.name().errors())).toEqual(['required_name']);
     expect(orderForm.code().errors()).toEqual([]);
   });

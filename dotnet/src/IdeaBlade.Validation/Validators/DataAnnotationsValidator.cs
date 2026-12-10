@@ -14,7 +14,7 @@ namespace IdeaBlade.Validation.Validators
     /// <para>
     /// It is the server's counterpart of the client's <c>breeze</c> validator: Breeze builds its client-side rules from
     /// these annotations, so registering this one under the name <c>breeze</c> (<c>AddDataAnnotations("breeze")</c>)
-    /// lets one metadata entry, <c>{ "global": { "validators": ["breeze"] } }</c>, run the same rules on both sides.
+    /// lets one metadata entry, <c>{ "global": { "rules": ["breeze"] } }</c>, run the same rules on both sides.
     /// </para>
     /// <para>
     /// An error's key follows the framework's convention, named after the attribute (<c>required_City</c>,

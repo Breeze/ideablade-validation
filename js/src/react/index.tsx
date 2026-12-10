@@ -25,7 +25,7 @@ import {
 import type { Observable } from 'rxjs';
 
 import type { ErrorVisibility } from '../core/error-visibility.js';
-import { bothFilters, inGroup, ruleFilterOf } from '../core/rule-filter.js';
+import { bothFilters, inGroup } from '../core/rule-filter.js';
 import type { ValidationError } from '../core/validation-error.js';
 import type { EntitiesValidationResult, EntityStore, ValidationOptions, ValidationService } from '../core/validation-service.js';
 import { type CreateValidationServiceOptions, createValidationService } from '../index.js';
@@ -138,7 +138,7 @@ function useVisibilityVersion(visibility: ErrorVisibility | null): number {
 }
 
 export interface UseValidationOptions extends ValidationOptions {
-  /** Validator group; only the rules of that group run. Default: all rules. `ruleFilter` narrows them further. */
+  /** Rule group; only the rules of that group run. Default: all rules. `ruleFilter` narrows them further. */
   group?: string;
   /** Run asynchronous validators. Default true. */
   async?: boolean;
@@ -273,7 +273,7 @@ export function useValidation(model: unknown, modelType?: string, options: UseVa
 
 /** The options with the group folded into the rule filter, as the service takes them. */
 function withGroup(options: UseValidationOptions): UseValidationOptions {
-  return { ...options, ruleFilter: bothFilters(inGroup(options.group), ruleFilterOf(options)) };
+  return { ...options, ruleFilter: bothFilters(inGroup(options.group), options.ruleFilter) };
 }
 
 const ValidationFormContext = createContext<UseValidationResult | null>(null);

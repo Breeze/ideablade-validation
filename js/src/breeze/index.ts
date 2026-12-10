@@ -5,7 +5,7 @@
  * 1. Breeze → this framework: `breezeValidator` is a validator named `breeze` that runs Breeze's own
  *    validation and reports Breeze's errors as ValidationErrors: sync validators from `validateModelSync`, sync and
  *    async validators (`validateEntityAsync()`, Breeze 3) from `validateModelAsync` and `validate`.
- *    Typically registered as a global validator in the metadata: `{ "global": { "validators": ["breeze"] } }`.
+ *    Typically used by a global rule in the metadata: `{ "global": { "rules": ["breeze"] } }`.
  * 2. This framework → Breeze: `installBreezeValidators` adds Breeze `Validator`s to the entity types of a
  *    MetadataStore so that Breeze's own validation (property changes, `validateEntity`, save) runs the metadata rules.
  *
@@ -25,8 +25,8 @@ import { type Observable, defer, firstValueFrom } from 'rxjs';
 
 import type { EntityInfo, ValidationContext, ValidationContextBase, ValidatorFunctionContext } from '../core/context.js';
 import { createEntityStore } from '../core/entity-store.js';
-import type { RuleSource, ValidatorMetadata } from '../core/metadata.js';
-import { allRules, ruleFilterOf } from '../core/rule-filter.js';
+import type { RuleInfo, RuleSource } from '../core/metadata.js';
+import { allRules } from '../core/rule-filter.js';
 import { ValidationError, getPath } from '../core/validation-error.js';
 import type {
   ModelTypeResolver,
@@ -86,7 +86,7 @@ type BreezeProperty = { readonly name: string; readonly validators: BreezeValida
  */
 export class BreezePropertyValidator extends ValidatorBase implements Validator {
   readonly isAsync = false;
-  declare metadata?: ValidatorMetadata;
+  declare rule?: RuleInfo;
   /** Runs all of the property's Breeze validators, sync and async; present only when it has async ones. */
   readonly validateAsync?: (value: unknown, context?: ValidationContext) => Observable<ValidationError[] | null>;
 
@@ -178,7 +178,7 @@ export function breezeRuleSource(metadataStore: MetadataStore | (() => MetadataS
       }
       return {
         ...(property.displayName ? { displayName: property.displayName } : {}),
-        validators: property.validators.length ? [{ name: 'breezeProperty', context: { breezeProperty: property } }] : [],
+        rules: property.validators.length ? [{ validator: 'breezeProperty', context: { breezeProperty: property } }] : [],
       };
     },
   };
@@ -195,7 +195,7 @@ export function breezeRuleSource(metadataStore: MetadataStore | (() => MetadataS
  */
 export class BreezeValidationAdapter extends ValidatorBase implements Validator {
   readonly isAsync = false;
-  declare metadata?: ValidatorMetadata;
+  declare rule?: RuleInfo;
 
   constructor(group?: string, context?: Partial<ValidationContextBase>) {
     super('breeze', group, { ...context, messageTemplate: context?.messageTemplate || 'Breeze validation error' });
@@ -295,7 +295,7 @@ function isRunning(entity: Entity): boolean {
 }
 
 export interface InstallBreezeValidatorsOptions {
-  /** Entity type short names to install on. Default: every entity type that has metadata or global validators. */
+  /** Entity type short names to install on. Default: every entity type that has metadata or global rules. */
   entityTypes?: string[];
   /** Options passed to each validation (ruleFilter, context, ...). */
   validationOptions?: ValidationOptions;
@@ -331,15 +331,15 @@ export function installBreezeValidators(
   for (const entityType of entityTypes) {
     const modelType = entityType.shortName;
     const modelMetadata = service.validationMetadata.getModelMetadata(modelType);
-    const notBreeze = (v: ReadonlyMetadata<ValidatorMetadata>) => v.name !== 'breeze';
-    const userFilter = ruleFilterOf(options.validationOptions) ?? allRules;
+    const notBreeze = (rule: ReadonlyMetadata<RuleInfo>) => rule.validator !== 'breeze';
+    const userFilter = options.validationOptions?.ruleFilter ?? allRules;
 
     const run = (entity: Entity, ruleFilter: RuleFilter, async: boolean): Promise<ValidationError[]> | ValidationError[] => {
       const opts: ValidationOptions = {
         store: entity.entityAspect.entityManager ? (type: string) => liveEntities(entity.entityAspect.entityManager!, type) : () => [],
         ...options.validationOptions,
         // The async Breeze validator runs only the async rules; the sync one already covers the others.
-        ruleFilter: (rule) => notBreeze(rule.validator) && (!async || rule.validator.async) && userFilter(rule) && ruleFilter(rule),
+        ruleFilter: (rule) => notBreeze(rule) && (!async || rule.async) && userFilter(rule) && ruleFilter(rule),
       };
       const aspect = entity.entityAspect as { [RUNNING]?: boolean };
       aspect[RUNNING] = true;
@@ -373,8 +373,8 @@ export function installBreezeValidators(
       return validator;
     };
 
-    const modelLevel: RuleFilter = ({ validator, property }) => !property && notBreeze(validator);
-    const hasModelRules = (async: boolean) => modelMetadata.validators.some((v) => v.async === async && notBreeze(v));
+    const modelLevel: RuleFilter = (rule) => !rule.property && notBreeze(rule);
+    const hasModelRules = (async: boolean) => modelMetadata.rules.some((rule) => rule.async === async && notBreeze(rule));
     if (hasModelRules(false)) {
       add(entityType.validators, makeValidator(prefix, modelLevel, false));
     }
@@ -388,10 +388,10 @@ export function installBreezeValidators(
         continue;
       }
       const forProperty: RuleFilter = (rule) => rule.property?.propertyName === property.propertyName;
-      if (property.validators.some((v) => !v.async)) {
+      if (property.rules.some((rule) => !rule.async)) {
         add(breezeProperty.validators, makeValidator(prefix, forProperty, false));
       }
-      if (includeAsync && property.validators.some((v) => v.async)) {
+      if (includeAsync && property.rules.some((rule) => rule.async)) {
         add(breezeProperty.validators, makeValidator(`${prefix}Async`, forProperty, true));
       }
     }

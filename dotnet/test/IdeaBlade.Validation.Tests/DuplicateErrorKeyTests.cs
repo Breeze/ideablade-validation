@@ -16,9 +16,9 @@ public class DuplicateErrorKeyTests
     private static Dictionary<string, object?> Model(params (string Key, object? Value)[] values) => values.ToDictionary(v => v.Key, v => v.Value);
 
     private static string TwoExpressions(string a = "", string b = "") => $$"""
-        { "Order": { "validators": [
-          { "name": "expression"{{a}}, "context": { "expression": "model.a", "messageTemplate": "A" } },
-          { "name": "expression"{{b}}, "context": { "expression": "model.b", "messageTemplate": "B" } }
+        { "Order": { "rules": [
+          { "validator": "expression"{{a}}, "context": { "expression": "model.a", "messageTemplate": "A" } },
+          { "validator": "expression"{{b}}, "context": { "expression": "model.b", "messageTemplate": "B" } }
         ] } }
         """;
 
@@ -41,9 +41,9 @@ public class DuplicateErrorKeyTests
 
         // The key of a property rule has no id: both are 'expression_code'.
         var sameProperty = CreateService("""
-            { "Order": { "properties": { "code": { "validators": [
-              { "name": "expression", "id": "X", "context": { "expression": "model.code != 1" } },
-              { "name": "expression", "id": "Y", "context": { "expression": "model.code != 2" } }
+            { "Order": { "properties": { "code": { "rules": [
+              { "validator": "expression", "id": "X", "context": { "expression": "model.code != 1" } },
+              { "validator": "expression", "id": "Y", "context": { "expression": "model.code != 2" } }
             ] } } } }
             """);
         var ex = Assert.Throws<ValidationConfigurationException>(() => sameProperty.ValidateModel(Model(), "Order"));
@@ -51,9 +51,9 @@ public class DuplicateErrorKeyTests
 
         // Another group is another key.
         var grouped = CreateService("""
-            { "Order": { "properties": { "code": { "validators": [
-              { "name": "expression", "context": { "expression": "model.code != 1" } },
-              { "group": "submit", "validators": [{ "name": "expression", "context": { "expression": "model.code != 2" } }] }
+            { "Order": { "properties": { "code": { "rules": [
+              { "validator": "expression", "context": { "expression": "model.code != 1" } },
+              { "group": "submit", "rules": [{ "validator": "expression", "context": { "expression": "model.code != 2" } }] }
             ] } } } }
             """);
         Assert.Equal(new[] { "expression_code" }, grouped.ValidateModel(Model(("code", 1)), "Order").Select(e => e.Key));
@@ -63,22 +63,22 @@ public class DuplicateErrorKeyTests
     [Fact]
     public void ComparesTheRulesAsTheyRunMergedMapsGlobalValidatorsExtendsAndFrom()
     {
-        const string Required = """{ "Order": { "properties": { "code": { "validators": ["required"] } } } }""";
+        const string Required = """{ "Order": { "properties": { "code": { "rules": ["required"] } } } }""";
         // The same rule in two metadata maps, such as the server's and the client's.
         Assert.Contains("'required_code'", Assert.Throws<ValidationConfigurationException>(() => CreateService(Required, Required).ValidateModel(Model(), "Order")).Message);
 
         // A model's own rule repeating a global one.
-        const string HasId = """{ "name": "expression", "id": "HAS_ID", "context": { "expression": "model.id" } }""";
-        var global = CreateService($$"""{ "global": { "validators": [{{HasId}}] }, "Order": { "validators": [{{HasId}}] } }""");
+        const string HasId = """{ "validator": "expression", "id": "HAS_ID", "context": { "expression": "model.id" } }""";
+        var global = CreateService($$"""{ "global": { "rules": [{{HasId}}] }, "Order": { "rules": [{{HasId}}] } }""");
         Assert.Contains("'expression_HAS_ID'", Assert.Throws<ValidationConfigurationException>(() => global.ValidateModel(Model(), "Order")).Message);
 
         // A derived type repeating its parent's property rule. The parent itself is fine.
-        var extended = CreateService(Required, """{ "BigOrder": { "extends": "Order", "properties": { "code": { "validators": ["required"] } } } }""");
+        var extended = CreateService(Required, """{ "BigOrder": { "extends": "Order", "properties": { "code": { "rules": ["required"] } } } }""");
         Assert.Contains("'required_code'", Assert.Throws<ValidationConfigurationException>(() => extended.ValidateModel(Model(), "BigOrder")).Message);
         Assert.Equal(new[] { "required_code" }, extended.ValidateModel(Model(), "Order").Select(e => e.Key));
 
         // A property repeating a rule it inherits with `from`. `required: true` is fine: it adds the rule only if missing.
-        var from = CreateService(Required, """{ "OrderEdit": { "properties": { "code": { "from": "Order", "validators": ["required"] } } } }""");
+        var from = CreateService(Required, """{ "OrderEdit": { "properties": { "code": { "from": "Order", "rules": ["required"] } } } }""");
         Assert.Contains("'required_code'", Assert.Throws<ValidationConfigurationException>(() => from.ValidateModel(Model(), "OrderEdit")).Message);
         var shorthand = CreateService(Required, """{ "OrderEdit": { "properties": { "code": { "from": "Order", "required": true } } } }""");
         Assert.Equal(new[] { "required_code" }, shorthand.ValidateModel(Model(), "OrderEdit").Select(e => e.Key));
@@ -88,7 +88,7 @@ public class DuplicateErrorKeyTests
     public void LeavesTwoRulesThatBothHaveAConditionToTheValidationWhichReportsKeysThatDoClash()
     {
         static string Metadata(string a, string b) => $$"""
-            { "Order": { "properties": { "code": { "validators": [{ "name": "required"{{a}} }, { "name": "required"{{b}} }] } } } }
+            { "Order": { "properties": { "code": { "rules": [{ "validator": "required"{{a}} }, { "validator": "required"{{b}} }] } } } }
             """;
 
         // A rule without a condition clashes whenever the other one applies.
@@ -116,7 +116,7 @@ public class DuplicateErrorKeyTests
         // [Required] City reports required_city, and so does the metadata's required: two errors the metadata cannot show.
         var reported = new List<DuplicateErrorKeyInfo>();
         var service = CreateService(new ValidationServiceOptions { OnDuplicateErrorKey = reported.Add },
-            """{ "global": { "validators": ["dataAnnotations"] }, "Address": { "properties": { "city": { "required": true } } } }""");
+            """{ "global": { "rules": ["dataAnnotations"] }, "Address": { "properties": { "city": { "required": true } } } }""");
         var errors = await service.ValidateModelAsync(new DataAnnotationsValidatorTests.Address { Zipcode = "98101" });
         Assert.Equal(2, errors.Count(e => e.Key == "required_city"));
         var info = Assert.Single(reported);
@@ -131,8 +131,8 @@ public class DuplicateErrorKeyTests
         try
         {
             var service = CreateService("""
-                { "WarnedOrder": { "properties": { "code": { "validators": [
-                  { "name": "required", "condition": "true" }, { "name": "required", "condition": "true" }
+                { "WarnedOrder": { "properties": { "code": { "rules": [
+                  { "validator": "required", "condition": "true" }, { "validator": "required", "condition": "true" }
                 ] } } } }
                 """);
             service.ValidateModel(Model(), "WarnedOrder");
@@ -158,7 +158,7 @@ public class DuplicateErrorKeyTests
     [Fact]
     public void ChecksATypeAgainWhenMetadataAddedLaterGivesItAClashingRule()
     {
-        const string Required = """{ "Order": { "properties": { "code": { "validators": ["required"] } } } }""";
+        const string Required = """{ "Order": { "properties": { "code": { "rules": ["required"] } } } }""";
         var service = CreateService(Required);
         Assert.Equal(new[] { "required_code" }, service.ValidateModel(Model(), "Order").Select(e => e.Key));
         service.ValidationMetadata.AddMetadata(ModelValidationMetadataMap.Parse(Required));

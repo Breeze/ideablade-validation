@@ -7,37 +7,54 @@ using IdeaBlade.Validation.Expressions;
 
 namespace IdeaBlade.Validation.Metadata
 {
-    /// <summary>Metadata describing one usage of a validator.</summary>
-    public sealed class ValidatorMetadata : IReadOnlyValidatorMetadata
+    /// <summary>
+    /// One rule of a model type, as it runs for that model type: the validator that enforces it (by name), its settings
+    /// and message (<see cref="Context"/>), group and condition, and the property and model it belongs to.
+    /// </summary>
+    /// <remarks>
+    /// Global rules and rules inherited through <c>extends</c> or a property's <c>from</c> are shared between model types in
+    /// the configs, but each model type gets its own <see cref="RuleInfo"/> objects for them: <see cref="Model"/> is always
+    /// the model type the rule runs for.
+    /// </remarks>
+    public sealed class RuleInfo : IReadOnlyRuleInfo
     {
-        private readonly ValidationMetadata _owner;
         private readonly ConcurrentDictionary<bool, ValidatorBase> _validators = new ConcurrentDictionary<bool, ValidatorBase>();
         private ValidationContextBase? _context;
 
-        internal ValidatorMetadata(ValidatorConfig config, ValidationMetadata owner, ValidatorGroupConfig? group = null)
+        internal RuleInfo(RuleConfig config, string? group, ModelMetadata model, PropertyMetadata? property)
         {
-            Config = config;
-            _owner = owner;
-            Group = group?.Group;
-            if (string.IsNullOrEmpty(config.Name)) throw new ValidationConfigurationException("Validator config lacks a name");
+            Config = config ?? throw new ArgumentNullException(nameof(config));
+            if (string.IsNullOrEmpty(config.Validator)) throw new ValidationConfigurationException("Rule config lacks a validator");
+            Group = group;
+            Model = model ?? throw new ArgumentNullException(nameof(model));
+            Property = property;
         }
 
-        public ValidatorConfig Config { get; }
+        public RuleConfig Config { get; }
+        /// <summary>Optional stable identifier of the rule, reported as <see cref="ValidationError.Id"/>.</summary>
         public string? Id => Config.Id;
-        public string Name => Config.Name;
+        /// <summary>Name of the registered validator that enforces the rule.</summary>
+        public string Validator => Config.Validator;
+        /// <summary>The group the rule is in, if any.</summary>
         public string? Group { get; }
+        /// <summary>True when the rule uses an asynchronous validator.</summary>
         public bool IsAsync => Config.Async;
+        /// <summary>The rule's condition expression, if any.</summary>
         public string? Condition => Config.Condition;
-        /// <summary>For a model-level validator: the properties its errors are about (<c>propertyNames</c> in the metadata).</summary>
+        /// <summary>For a model-level rule: the properties its errors are about (<c>propertyNames</c> in the metadata).</summary>
         public IList<string>? PropertyNames => Config.PropertyNames;
+        /// <summary>The property, for a property rule; null for a model-level rule.</summary>
+        public PropertyMetadata? Property { get; }
+        /// <summary>The model type the rule runs for, also for global and inherited rules.</summary>
+        public ModelMetadata Model { get; }
 
-        /// <summary>The configured validator context (from the metadata).</summary>
+        /// <summary>The validator's settings for this rule, and the message template (<c>context</c> in the metadata).</summary>
         public ValidationContextBase Context => _context ?? (_context = new ValidationContextBase(Config.Context));
 
         private IList<string>? _wrappedPropertyNames;
         private IReadOnlyList<string>? _readOnlyPropertyNames;
 
-        IReadOnlyList<string>? IReadOnlyValidatorMetadata.PropertyNames
+        IReadOnlyList<string>? IReadOnlyRuleInfo.PropertyNames
         {
             get
             {
@@ -52,7 +69,9 @@ namespace IdeaBlade.Validation.Metadata
             }
         }
 
-        IReadOnlyDictionary<string, object?> IReadOnlyValidatorMetadata.Context => Context;
+        IReadOnlyDictionary<string, object?> IReadOnlyRuleInfo.Context => Context;
+        IReadOnlyPropertyMetadata? IReadOnlyRuleInfo.Property => Property;
+        IReadOnlyModelMetadata IReadOnlyRuleInfo.Model => Model;
 
         /// <summary>Evaluates the condition (if any). Variables: context, model, value, isClient, isServer and the expression scope.</summary>
         public bool EvalCondition(ValidationContext context, Func<ValidationContext, ValidationContext>? contextResolver = null)
@@ -71,49 +90,49 @@ namespace IdeaBlade.Validation.Metadata
             scope["isServer"] = resolved.IsServer;
             try
             {
-                return JsRuntime.Truthy(_owner.ExpressionEvaluator.Evaluate(condition!, scope));
+                return JsRuntime.Truthy(Model.Owner.ExpressionEvaluator.Evaluate(condition!, scope));
             }
             catch (Exception e)
             {
                 throw new ValidationConfigurationException(
-                    $"Condition '{condition}' failed for validator '{Name}' and model type '{resolved.ModelType}': {e.Message}", e);
+                    $"Condition '{condition}' failed for validator '{Validator}' and model type '{resolved.ModelType}': {e.Message}", e);
             }
         }
 
-        /// <summary>Returns the validator instance (created once per metadata entry).</summary>
+        /// <summary>Returns the validator that enforces the rule (created once per rule), by its name and <see cref="IsAsync"/>.</summary>
         public ValidatorBase GetValidator() => _validators.GetOrAdd(IsAsync, async =>
         {
-            var factories = _owner.ValidatorFactories.Where(f => f.Name == Name).ToList();
-            if (factories.Count == 0) throw new ValidationConfigurationException($"No validator factory registered with name '{Name}'.");
+            var factories = Model.Owner.ValidatorFactories.Where(f => f.Name == Validator).ToList();
+            if (factories.Count == 0) throw new ValidationConfigurationException($"No validator factory registered with name '{Validator}'.");
             // Several factories may share a name (e.g. a sync and an async 'unique' validator); pick by async-ness.
             var validator = factories.Select(f => f.Fn(Group, Context)).FirstOrDefault(v => v.IsAsync == async);
             if (validator == null)
-                throw new ValidationConfigurationException($"No {(async ? "asynchronous" : "synchronous")} validator registered with name '{Name}'.");
-            validator.Metadata = this;
+                throw new ValidationConfigurationException($"No {(async ? "asynchronous" : "synchronous")} validator registered with name '{Validator}'.");
+            validator.Rule = this;
             return validator;
         });
 
-        internal static List<ValidatorMetadata> From(IEnumerable<ValidatorEntryConfig>? configs, ValidationMetadata owner)
+        /// <summary>The rules of a <c>rules</c> list, with their groups.</summary>
+        internal static IEnumerable<(RuleConfig Config, string? Group)> Flatten(IEnumerable<RuleOrGroupConfig>? configs)
         {
-            var result = new List<ValidatorMetadata>();
-            foreach (var config in configs ?? Enumerable.Empty<ValidatorEntryConfig>())
+            foreach (var config in configs ?? Enumerable.Empty<RuleOrGroupConfig>())
             {
-                if (config is ValidatorGroupConfig group) result.AddRange(group.Validators.Select(v => new ValidatorMetadata(v, owner, group)));
-                else if (config is ValidatorConfig v) result.Add(new ValidatorMetadata(v, owner));
+                if (config is RuleGroupConfig group) foreach (var rule in group.Rules) yield return (rule, group.Group);
+                else if (config is RuleConfig rule) yield return (rule, null);
             }
-            return result;
         }
     }
 
-    /// <summary>Validators that apply to every model type.</summary>
+    /// <summary>The rules that apply to every model type. Each model type gets its own <see cref="RuleInfo"/>s for them.</summary>
     public sealed class GlobalMetadata
     {
-        internal GlobalMetadata(IEnumerable<GlobalMetadataConfig> configs, ValidationMetadata owner)
+        internal GlobalMetadata(IEnumerable<GlobalMetadataConfig> configs)
         {
-            Validators = ValidatorMetadata.From(configs.SelectMany(c => c.Validators), owner);
+            RuleConfigs = configs.SelectMany(c => c.Rules ?? Enumerable.Empty<RuleOrGroupConfig>()).ToList();
         }
 
-        public IReadOnlyList<ValidatorMetadata> Validators { get; }
+        /// <summary>The global rules as configured, from every metadata map.</summary>
+        public IReadOnlyList<RuleOrGroupConfig> RuleConfigs { get; }
     }
 
     /// <summary>
@@ -127,7 +146,7 @@ namespace IdeaBlade.Validation.Metadata
 
         /// <summary>
         /// The rules of a property, or null when this source doesn't know the property. Return a config, possibly without
-        /// validators, for every property the source knows: <c>from</c> reports a reference nobody knows as an error.
+        /// rules, for every property the source knows: <c>from</c> reports a reference nobody knows as an error.
         /// </summary>
         PropertyValidationConfig? GetPropertyRules(string modelType, string propertyName);
     }
@@ -144,16 +163,18 @@ namespace IdeaBlade.Validation.Metadata
     public sealed class PropertyMetadata : IReadOnlyPropertyMetadata
     {
         private readonly ValidationMetadata _owner;
-        private IReadOnlyList<ValidatorMetadata>? _validators;
+        private readonly ModelMetadata _model;
+        private IReadOnlyList<RuleInfo>? _rules;
         private IReadOnlyList<PropertyValidationConfig>? _resolvedConfigs;
         private readonly object _lock = new object();
         private bool _resolving;
 
-        internal PropertyMetadata(string propertyName, IReadOnlyList<PropertyValidationConfig> configs, ValidationMetadata owner)
+        internal PropertyMetadata(string propertyName, IReadOnlyList<PropertyValidationConfig> configs, ModelMetadata model)
         {
             PropertyName = propertyName;
             Configs = configs;
-            _owner = owner;
+            _model = model;
+            _owner = model.Owner;
         }
 
         public string PropertyName { get; }
@@ -204,29 +225,30 @@ namespace IdeaBlade.Validation.Metadata
             }
         }
 
-        public IReadOnlyList<ValidatorMetadata> Validators
+        /// <summary>The property's rules, inherited ones (<c>from</c>) and the shorthands included.</summary>
+        public IReadOnlyList<RuleInfo> Rules
         {
             get
             {
-                if (_validators != null) return _validators;
+                if (_rules != null) return _rules;
                 var configs = ResolvedConfigs;
-                var validators = configs.SelectMany(c => ValidatorMetadata.From(c.Validators, _owner)).ToList();
-                bool HasUngrouped(string name) => validators.Any(v => v.Name == name && v.Group == null);
+                var rules = configs.SelectMany(c => RuleInfo.Flatten(c.Rules)).Select(r => new RuleInfo(r.Config, r.Group, _model, this)).ToList();
+                bool HasUngrouped(string validator) => rules.Any(r => r.Validator == validator && r.Group == null);
 
                 var required = configs.Select(c => c.Required).LastOrDefault(v => v != null);
                 if (required == true && !HasUngrouped("required"))
-                    validators.Add(new ValidatorMetadata(new ValidatorConfig("required") { Id = "REQUIRED" }, _owner));
+                    rules.Add(new RuleInfo(new RuleConfig("required") { Id = "REQUIRED" }, null, _model, this));
                 var minLength = configs.Select(c => c.MinLength).LastOrDefault(v => v != null);
                 if (minLength != null && !HasUngrouped("minLength"))
-                    validators.Add(new ValidatorMetadata(new ValidatorConfig("minLength") { Id = "MIN_LENGTH", Context = new Dictionary<string, object?> { ["minLength"] = minLength } }, _owner));
+                    rules.Add(new RuleInfo(new RuleConfig("minLength") { Id = "MIN_LENGTH", Context = new Dictionary<string, object?> { ["minLength"] = minLength } }, null, _model, this));
                 var maxLength = configs.Select(c => c.MaxLength).LastOrDefault(v => v != null);
                 if (maxLength != null && !HasUngrouped("maxLength"))
-                    validators.Add(new ValidatorMetadata(new ValidatorConfig("maxLength") { Id = "MAX_LENGTH", Context = new Dictionary<string, object?> { ["maxLength"] = maxLength } }, _owner));
-                return _validators = validators;
+                    rules.Add(new RuleInfo(new RuleConfig("maxLength") { Id = "MAX_LENGTH", Context = new Dictionary<string, object?> { ["maxLength"] = maxLength } }, null, _model, this));
+                return _rules = rules;
             }
         }
 
-        IReadOnlyList<IReadOnlyValidatorMetadata> IReadOnlyPropertyMetadata.Validators => Validators;
+        IReadOnlyList<IReadOnlyRuleInfo> IReadOnlyPropertyMetadata.Rules => Rules;
 
         /// <summary>
         /// Reads this property's value from a model. On a CLR object, the property is the one <paramref name="namingConvention"/>
@@ -246,7 +268,8 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>Validation metadata for a model type.</summary>
     public sealed class ModelMetadata : IReadOnlyModelMetadata
     {
-        private IReadOnlyList<ValidatorMetadata>? _validators;
+        private IReadOnlyList<RuleInfo>? _rules;
+        private IReadOnlyList<(RuleConfig Config, string? Group)>? _ruleConfigs;
         private IReadOnlyList<PropertyMetadata>? _properties;
         private readonly object _lock = new object();
         private bool _resolving;
@@ -275,18 +298,36 @@ namespace IdeaBlade.Validation.Metadata
             }
         }
 
-        /// <summary>Model-level validators: global validators (or the parent's), followed by this model's own.</summary>
-        public IReadOnlyList<ValidatorMetadata> Validators
+        /// <summary>
+        /// Model-level rules: the global rules (or the parent's), followed by this model's own. All of them are this model
+        /// type's own <see cref="RuleInfo"/>s, with <see cref="RuleInfo.Model"/> this model type.
+        /// </summary>
+        public IReadOnlyList<RuleInfo> Rules
         {
             get
             {
-                if (_validators != null) return _validators;
+                if (_rules != null) return _rules;
+                var configs = RuleConfigs;
+                lock (_lock)
+                {
+                    // One list per model type: a validator is created and cached per RuleInfo.
+                    return _rules ?? (_rules = configs.Select(r => new RuleInfo(r.Config, r.Group, this, null)).ToList());
+                }
+            }
+        }
+
+        /// <summary>The configs of <see cref="Rules"/>: the global ones (or the parent's), then this model's own.</summary>
+        private IReadOnlyList<(RuleConfig Config, string? Group)> RuleConfigs
+        {
+            get
+            {
+                if (_ruleConfigs != null) return _ruleConfigs;
                 lock (_lock)
                 using (Guard())
                 {
-                    var inherited = Parent?.Validators ?? Owner.GlobalMetadata.Validators;
-                    var own = Configs.SelectMany(c => ValidatorMetadata.From(c.Validators, Owner));
-                    return _validators = inherited.Concat(own).ToList();
+                    var inherited = Parent?.RuleConfigs ?? RuleInfo.Flatten(Owner.GlobalMetadata.RuleConfigs);
+                    var own = Configs.SelectMany(c => RuleInfo.Flatten(c.Rules));
+                    return _ruleConfigs = inherited.Concat(own).ToList();
                 }
             }
         }
@@ -310,7 +351,7 @@ namespace IdeaBlade.Validation.Metadata
                     foreach (var p in Parent?.Properties ?? Array.Empty<PropertyMetadata>()) Add(p.PropertyName, p.Configs);
                     foreach (var config in Configs)
                         foreach (var kvp in config.Properties) Add(kvp.Key, new[] { kvp.Value });
-                    return _properties = byName.Select(p => new PropertyMetadata(p.Key, p.Value, Owner)).ToList();
+                    return _properties = byName.Select(p => new PropertyMetadata(p.Key, p.Value, this)).ToList();
                 }
             }
         }
@@ -332,7 +373,7 @@ namespace IdeaBlade.Validation.Metadata
         public PropertyMetadata? GetProperty(string propertyName) => Properties.FirstOrDefault(p => p.PropertyName == propertyName);
 
         IReadOnlyModelMetadata? IReadOnlyModelMetadata.Parent => Parent;
-        IReadOnlyList<IReadOnlyValidatorMetadata> IReadOnlyModelMetadata.Validators => Validators;
+        IReadOnlyList<IReadOnlyRuleInfo> IReadOnlyModelMetadata.Rules => Rules;
         IReadOnlyList<IReadOnlyPropertyMetadata> IReadOnlyModelMetadata.Properties => Properties;
         IReadOnlyPropertyMetadata? IReadOnlyModelMetadata.GetProperty(string propertyName) => GetProperty(propertyName);
 
@@ -342,7 +383,7 @@ namespace IdeaBlade.Validation.Metadata
         /// Throws a <see cref="ValidationConfigurationException"/> if two of the model's rules would report errors with the
         /// same key. Errors are told apart by their key: the client's error visibility and form integrations rely on it, and
         /// the server's errors reach the client by key. The rules compared are the model's as they run: from every metadata
-        /// map, the global validators, <c>extends</c> and <c>from</c>.
+        /// map, the global rules, <c>extends</c> and <c>from</c>.
         /// </summary>
         /// <remarks>
         /// Two rules that both have a <c>condition</c> are not compared: they may never apply together, such as
@@ -353,11 +394,11 @@ namespace IdeaBlade.Validation.Metadata
         public void CheckErrorKeys()
         {
             if (_keysChecked) return;
-            var rules = new List<(string Key, ValidatorMetadata Rule, string? PropertyName)>();
-            foreach (var rule in Validators) rules.Add((ValidatorBase.ErrorKey(rule.Name, rule.Group, null, rule.Id), rule, null));
+            var rules = new List<(string Key, RuleInfo Rule, string? PropertyName)>();
+            foreach (var rule in Rules) rules.Add((ValidatorBase.ErrorKey(rule.Validator, rule.Group, null, rule.Id), rule, null));
             foreach (var property in Properties)
-                foreach (var rule in property.Validators)
-                    rules.Add((ValidatorBase.ErrorKey(rule.Name, rule.Group, property.PropertyName, rule.Id), rule, property.PropertyName));
+                foreach (var rule in property.Rules)
+                    rules.Add((ValidatorBase.ErrorKey(rule.Validator, rule.Group, property.PropertyName, rule.Id), rule, property.PropertyName));
 
             var clashes = rules
                 .GroupBy(r => r.Key, StringComparer.Ordinal)
@@ -369,12 +410,12 @@ namespace IdeaBlade.Validation.Metadata
                     $"Model type '{ModelType}' has rules whose errors would share a key, which is how errors are told apart: " +
                     $"{string.Join("; ", clashes)}. A model-level rule's 'id' is part of its key; a property rule's key is its validator " +
                     "name, group and property. Give the rules different ids or groups, or combine them into one rule. The rules " +
-                    "may come from several metadata maps, the global validators, 'extends' or 'from'.");
+                    "may come from several metadata maps, the global rules, 'extends' or 'from'.");
             _keysChecked = true;
         }
 
         /// <summary>A rule as an error message names it: <c>property 'city': 'expression' (id 'CITY_FORMAT', group 'submit')</c>.</summary>
-        private static string DescribeRule(ValidatorMetadata rule, string? propertyName)
+        private static string DescribeRule(RuleInfo rule, string? propertyName)
         {
             var details = new[]
             {
@@ -384,10 +425,10 @@ namespace IdeaBlade.Validation.Metadata
             }.Where(d => d != null);
             var detail = string.Join(", ", details);
             var where = propertyName != null ? $"property '{propertyName}'" : "model-level";
-            return detail.Length > 0 ? $"{where}: '{rule.Name}' ({detail})" : $"{where}: '{rule.Name}'";
+            return detail.Length > 0 ? $"{where}: '{rule.Validator}' ({detail})" : $"{where}: '{rule.Validator}'";
         }
 
-        public IReadOnlyList<PropertyMetadata> GetAsyncProperties() => Properties.Where(p => p.Validators.Any(v => v.IsAsync)).ToList();
+        public IReadOnlyList<PropertyMetadata> GetAsyncProperties() => Properties.Where(p => p.Rules.Any(r => r.IsAsync)).ToList();
 
         /// <summary>
         /// Evaluates the model condition used when validating an entity store.
@@ -422,7 +463,7 @@ namespace IdeaBlade.Validation.Metadata
 
     /// <summary>
     /// The parsed validation metadata for all model types. Several metadata maps can be supplied; definitions of the
-    /// same model type are merged (validators and properties concatenated, scalar settings use the last value).
+    /// same model type are merged (rules and properties concatenated, scalar settings use the last value).
     /// </summary>
     public sealed class ValidationMetadata
     {
@@ -461,7 +502,7 @@ namespace IdeaBlade.Validation.Metadata
             {
                 lock (_sync)
                 {
-                    return _global ?? (_global = new GlobalMetadata(_maps.Select(m => m.Global ?? new GlobalMetadataConfig()), this));
+                    return _global ?? (_global = new GlobalMetadata(_maps.Select(m => m.Global ?? new GlobalMetadataConfig())));
                 }
             }
         }
@@ -469,7 +510,7 @@ namespace IdeaBlade.Validation.Metadata
         /// <summary>Model types with explicit metadata.</summary>
         public IReadOnlyList<string> ModelTypes => _maps.SelectMany(m => m.Models.Keys).Distinct().ToList();
 
-        /// <summary>Returns metadata for a model type; types without explicit metadata get only the global validators.</summary>
+        /// <summary>Returns metadata for a model type; types without explicit metadata get only the global rules.</summary>
         public ModelMetadata GetModelMetadata(string modelType) =>
             _models.GetOrAdd(modelType, type => new ModelMetadata(this, type, _maps.Select(m => m.Models.TryGetValue(type, out var c) ? c : null).Where(c => c != null).Select(c => c!).ToList()));
 

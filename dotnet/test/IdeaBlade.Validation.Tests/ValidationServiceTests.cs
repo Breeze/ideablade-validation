@@ -40,7 +40,7 @@ public class ValidationServiceTests
         Assert.NotNull(map.Global);
         Assert.Equal(new[] { "Person", "Employee" }, map.Models.Keys);
         Assert.Equal("Person", map.Models["Employee"].Extends);
-        var group = Assert.IsType<ValidatorGroupConfig>(map.Models["Employee"].Properties["employeeNo"].Validators.Single());
+        var group = Assert.IsType<RuleGroupConfig>(map.Models["Employee"].Properties["employeeNo"].Rules.Single());
         Assert.Equal("hire", group.Group);
     }
 
@@ -67,7 +67,7 @@ public class ValidationServiceTests
     }
 
     [Fact]
-    public void GlobalValidatorsRunForUnknownTypes()
+    public void GlobalRulesRunForUnknownTypes()
     {
         var error = Assert.Single(CreateService().ValidateModel(new Dictionary<string, object?>(), "Unknown"));
         Assert.Equal("HAS_ID", error.Id);
@@ -94,8 +94,8 @@ public class ValidationServiceTests
         var service = CreateService();
         var employee = new Employee();
         Assert.Single(service.ValidateModel(employee));
-        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Validator.Group == "hire" })).Key);
-        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Validator.Group == null }));
+        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Group == "hire" })).Key);
+        Assert.Empty(service.ValidateModel(employee, new ValidationOptions { RuleFilter = r => r.Group == null }));
     }
 
     [Fact]
@@ -121,31 +121,28 @@ public class ValidationServiceTests
         Assert.False(service.HasAsyncValidators("Person", r => r.Model.ModelType != "Person"));
     }
 
-#pragma warning disable CS0618 // The obsolete Predicate.
     [Fact]
-    public async Task ObsoletePredicateStillFiltersAndRuleFilterWins()
+    public async Task RuleFilterAppliesToEntityStores()
     {
         var service = CreateService();
         var employee = new Employee();
-        var noGroups = new ValidationOptions { Predicate = (v, p) => v.Group == null };
-        Assert.Empty(service.ValidateModel(employee, noGroups));
+        var noGroups = new ValidationOptions { RuleFilter = r => r.Group == null };
         Assert.Empty(await service.ValidateEntitiesAsync(new object[] { employee }, noGroups, TestContext.Current.CancellationToken));
-        var both = new ValidationOptions { Predicate = (v, p) => v.Group == null, RuleFilter = r => r.Validator.Group == "hire" };
-        Assert.Equal("required_hire_employeeNo", Assert.Single(service.ValidateModel(employee, both)).Key);
+        var hire = new ValidationOptions { RuleFilter = r => r.Group == "hire" };
+        Assert.Equal("required_hire_employeeNo", Assert.Single(await service.ValidateEntitiesAsync(new object[] { employee }, hire, TestContext.Current.CancellationToken)).Key);
     }
-#pragma warning restore CS0618
 
     [Fact]
     public void UnknownValidatorIsConfigurationError()
     {
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"validators\": [\"nope\"]}}"));
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"rules\": [\"nope\"]}}"));
         Assert.Throws<ValidationConfigurationException>(() => service.ValidateModel(new object(), "X"));
     }
 
     [Fact]
     public void FailingConditionIsConfigurationError()
     {
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"validators\": [{\"name\": \"required\", \"condition\": \"model.a.b\"}]}}"));
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"rules\": [{\"validator\": \"required\", \"condition\": \"model.a.b\"}]}}"));
         var ex = Assert.Throws<ValidationConfigurationException>(() => service.ValidateModel(new Dictionary<string, object?>(), "X"));
         Assert.Contains("Condition 'model.a.b' failed", ex.Message);
     }
@@ -161,10 +158,10 @@ public class ValidationServiceTests
     public void RequiredTrimAndAllowEmptyString()
     {
         var service = CreateService(ModelValidationMetadataMap.Parse(@"{""X"": {""properties"": {
-            ""plain"": {""validators"": [""required""]},
-            ""trimmed"": {""validators"": [{""name"": ""required"", ""context"": {""trim"": true}}]},
-            ""empty"": {""validators"": [{""name"": ""required"", ""context"": {""allowEmptyString"": true}}]},
-            ""both"": {""validators"": [{""name"": ""required"", ""context"": {""allowEmptyString"": true, ""trim"": true}}]}}}}"));
+            ""plain"": {""rules"": [""required""]},
+            ""trimmed"": {""rules"": [{""validator"": ""required"", ""context"": {""trim"": true}}]},
+            ""empty"": {""rules"": [{""validator"": ""required"", ""context"": {""allowEmptyString"": true}}]},
+            ""both"": {""rules"": [{""validator"": ""required"", ""context"": {""allowEmptyString"": true, ""trim"": true}}]}}}}"));
         string[] Failing(Dictionary<string, object?> model) =>
             service.ValidateModel(model, "X").Select(e => e.MetadataPropertyNames.Single()).ToArray();
         Assert.Equal(new[] { "plain", "trimmed" }, Failing(new() { ["plain"] = "", ["trimmed"] = " ", ["empty"] = "", ["both"] = " " }));
@@ -188,7 +185,7 @@ public class ValidationServiceTests
     [Fact]
     public void ExceptionsBecomeValidationErrors()
     {
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"validators\": [\"boom\"]}}"),
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"rules\": [\"boom\"]}}"),
             new[] { ValidatorFactory.Sync("boom", (v, c) => throw new InvalidOperationException("kaboom")) });
         var error = Assert.Single(service.ValidateModel(new object(), "X"));
         Assert.Equal("kaboom", error.Context.Exception!.Message);
@@ -202,7 +199,7 @@ public class ValidationServiceTests
     [Fact]
     public void MergesContextProvidersAndOptions()
     {
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"validators\": [\"ctx\"]}}}}"),
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"rules\": [\"ctx\"]}}}}"),
             new[] { ValidatorFactory.Sync("ctx", (v, c) => c.GetValue<string>("tenant") == "acme" && c.GetValue<string>("user") == "bob") },
             new[] { new TenantProvider() });
         Assert.Empty(service.ValidateModel(new Dictionary<string, object?> { ["a"] = 1 }, "X", new ValidationOptions { Context = new Dictionary<string, object?> { ["user"] = "bob" } }));
@@ -213,7 +210,7 @@ public class ValidationServiceTests
     {
         var options = new ValidationServiceOptions();
         options.ExpressionScope["isKnown"] = new Func<string, bool>(v => v == "A");
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"code\": {\"validators\": [{\"name\": \"expression\", \"context\": {\"expression\": \"isKnown(value)\"}}]}}}}"), options: options);
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"code\": {\"rules\": [{\"validator\": \"expression\", \"context\": {\"expression\": \"isKnown(value)\"}}]}}}}"), options: options);
         Assert.Empty(service.ValidateModel(new Dictionary<string, object?> { ["code"] = "A" }, "X"));
         Assert.Single(service.ValidateModel(new Dictionary<string, object?> { ["code"] = "B" }, "X"));
     }
@@ -222,7 +219,7 @@ public class ValidationServiceTests
     public async Task RunsAsyncValidators()
     {
         var calls = 0;
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"User\": {\"properties\": {\"login\": {\"required\": true, \"validators\": [{\"name\": \"available\", \"async\": true}]}}}}"),
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"User\": {\"properties\": {\"login\": {\"required\": true, \"rules\": [{\"validator\": \"available\", \"async\": true}]}}}}"),
             new[] { ValidatorFactory.Async("available", async (v, c, ct) => { calls++; await Task.Delay(5, ct); return (string?)v != "taken"; }, "%displayName% is taken") });
         var errors = await service.ValidateModelAsync(new Dictionary<string, object?> { ["login"] = "taken" }, "User", cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("login is taken", Assert.Single(errors).ErrorMessage);
@@ -233,7 +230,7 @@ public class ValidationServiceTests
     [Fact]
     public async Task AsyncFailuresBecomeErrors()
     {
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"validators\": [{\"name\": \"p\", \"async\": true}]}}}}"),
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"rules\": [{\"validator\": \"p\", \"async\": true}]}}}}"),
             new[] { ValidatorFactory.Async("p", (v, c, ct) => (string?)v == "bad" ? Task.FromException<bool>(new Exception("down")) : Task.FromResult(true)) });
         Assert.Empty(await service.ValidateModelAsync(new Dictionary<string, object?> { ["a"] = "ok" }, "X", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Single(await service.ValidateModelAsync(new Dictionary<string, object?> { ["a"] = "bad" }, "X", cancellationToken: TestContext.Current.CancellationToken));
@@ -244,7 +241,7 @@ public class ValidationServiceTests
     {
         var timedOut = 0;
         var options = new ValidationServiceOptions { AsyncTimeout = TimeSpan.FromMilliseconds(20), OnAsyncTimeout = (m, t, d) => timedOut++ };
-        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"validators\": [{\"name\": \"slow\", \"async\": true}]}}}}"),
+        var service = CreateService(ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"rules\": [{\"validator\": \"slow\", \"async\": true}]}}}}"),
             new[] { ValidatorFactory.Async("slow", async (v, c, ct) => { await Task.Delay(2000, ct); return false; }) }, options: options);
         Assert.Empty(await service.ValidateModelAsync(new Dictionary<string, object?> { ["a"] = 1 }, "X", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, timedOut);
@@ -253,7 +250,7 @@ public class ValidationServiceTests
     [Fact]
     public async Task ValidateModelAsyncRunsSyncAndAsyncAndKeepsSyncErrorsOnTimeout()
     {
-        var map = ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"required\": true, \"validators\": [{\"name\": \"slow\", \"async\": true}]}}}}");
+        var map = ModelValidationMetadataMap.Parse("{\"X\": {\"properties\": {\"a\": {\"required\": true, \"rules\": [{\"validator\": \"slow\", \"async\": true}]}}}}");
         var fast = CreateService(map, new[] { ValidatorFactory.Async("slow", (v, c, ct) => Task.FromResult(!Equals(v, "taken")), "%displayName% is taken") });
         var ct = TestContext.Current.CancellationToken;
         Assert.Equal(new[] { "required_a" }, (await fast.ValidateModelAsync(new Dictionary<string, object?> { ["a"] = "" }, "X", cancellationToken: ct)).Select(e => e.Key));
@@ -274,8 +271,8 @@ public class ValidationServiceTests
         var map = ModelValidationMetadataMap.Parse(@"{
           ""Order"": {
             ""condition"": ""!model.isArchived"",
-            ""properties"": { ""number"": { ""required"": true, ""validators"": [""unique""] } },
-            ""validators"": [{ ""name"": ""expression"", ""context"": { ""expression"": ""store('OrderLine').some(l => l.orderId === model.id)"", ""messageTemplate"": ""Order %model.number% has no lines"" } }]
+            ""properties"": { ""number"": { ""required"": true, ""rules"": [""unique""] } },
+            ""rules"": [{ ""validator"": ""expression"", ""context"": { ""expression"": ""store('OrderLine').some(l => l.orderId === model.id)"", ""messageTemplate"": ""Order %model.number% has no lines"" } }]
           },
           ""OrderLine"": { ""condition"": ""findEntity(model.orderId, 'Order') != null"" }
         }");
@@ -296,11 +293,11 @@ public class ValidationServiceTests
     {
         var service = CreateService(ModelValidationMetadataMap.Parse("""
             {"X": {
-              "validators": [
-                {"name": "expression", "id": "A_SET", "context": {"expression": "!!model.a"}},
-                {"name": "expression", "id": "B_SET", "propertyNames": ["b"], "context": {"expression": "!!model.b"}},
-                {"group": "submit", "validators": [{"name": "expression", "id": "C_SET", "context": {"expression": "!!model.c"}}]},
-                {"name": "expression", "context": {"expression": "!!model.d"}}
+              "rules": [
+                {"validator": "expression", "id": "A_SET", "context": {"expression": "!!model.a"}},
+                {"validator": "expression", "id": "B_SET", "propertyNames": ["b"], "context": {"expression": "!!model.b"}},
+                {"group": "submit", "rules": [{"validator": "expression", "id": "C_SET", "context": {"expression": "!!model.c"}}]},
+                {"validator": "expression", "context": {"expression": "!!model.d"}}
               ],
               "properties": {"a": {"required": true}}
             }}
@@ -323,7 +320,7 @@ public class ValidationServiceTests
         var services = new ServiceCollection();
         services.AddIdeaBladeValidation(v => v
             .AddMetadataFile(SamplePath)
-            .AddMetadataJson("{\"Widget\": {\"properties\": {\"code\": {\"validators\": [\"isSku\"]}}}}")
+            .AddMetadataJson("{\"Widget\": {\"properties\": {\"code\": {\"rules\": [\"isSku\"]}}}}")
             .AddValidators(ValidatorFactory.Sync("isSku", (value, ctx) => value is string s && s.StartsWith("SKU", StringComparison.Ordinal)))
             .AddExpressionFunction("double", new Func<double, double>(x => x * 2))
             .AddContextProvider<TenantProvider>()
@@ -343,21 +340,21 @@ public class DefaultValidatorTests
     {
         ModelValidationMetadataMap.Parse(@"{
           ""T"": { ""properties"": {
-            ""ssn"": { ""validators"": [""social""] },
-            ""fein"": { ""validators"": [""fein""] },
-            ""zip"": { ""validators"": [""zipCode""] },
-            ""email"": { ""validators"": [""email""] },
-            ""amount"": { ""validators"": [""currency""] },
-            ""count"": { ""validators"": [""numeric""] },
-            ""code"": { ""validators"": [{ ""name"": ""numeric"", ""context"": { ""allowLeadingZeros"": true } }] },
-            ""price"": { ""validators"": [{ ""name"": ""numeric"", ""context"": { ""allowDecimals"": true } }] },
-            ""int"": { ""validators"": [""integer""] },
-            ""dob"": { ""validators"": [{ ""name"": ""dateRange"", ""context"": { ""minValue"": ""now-150y"", ""maxValue"": ""today"" } }] },
-            ""when"": { ""validators"": [""date""] },
-            ""end"": { ""validators"": [{ ""name"": ""compare"", ""context"": { ""other"": ""start"", ""op"": "">="" } }] },
-            ""state"": { ""validators"": [{ ""name"": ""invalidValues"", ""context"": { ""values"": [""XX"", ""/^Z/""] } }] },
-            ""color"": { ""validators"": [{ ""name"": ""validValues"", ""context"": { ""values"": [""red"", ""green""] } }] },
-            ""sku"": { ""validators"": [{ ""name"": ""pattern"", ""context"": { ""expression"": ""^[A-Z]{3}-\\d+$"" } }] },
+            ""ssn"": { ""rules"": [""social""] },
+            ""fein"": { ""rules"": [""fein""] },
+            ""zip"": { ""rules"": [""zipCode""] },
+            ""email"": { ""rules"": [""email""] },
+            ""amount"": { ""rules"": [""currency""] },
+            ""count"": { ""rules"": [""numeric""] },
+            ""code"": { ""rules"": [{ ""validator"": ""numeric"", ""context"": { ""allowLeadingZeros"": true } }] },
+            ""price"": { ""rules"": [{ ""validator"": ""numeric"", ""context"": { ""allowDecimals"": true } }] },
+            ""int"": { ""rules"": [""integer""] },
+            ""dob"": { ""rules"": [{ ""validator"": ""dateRange"", ""context"": { ""minValue"": ""now-150y"", ""maxValue"": ""today"" } }] },
+            ""when"": { ""rules"": [""date""] },
+            ""end"": { ""rules"": [{ ""validator"": ""compare"", ""context"": { ""other"": ""start"", ""op"": "">="" } }] },
+            ""state"": { ""rules"": [{ ""validator"": ""invalidValues"", ""context"": { ""values"": [""XX"", ""/^Z/""] } }] },
+            ""color"": { ""rules"": [{ ""validator"": ""validValues"", ""context"": { ""values"": [""red"", ""green""] } }] },
+            ""sku"": { ""rules"": [{ ""validator"": ""pattern"", ""context"": { ""expression"": ""^[A-Z]{3}-\\d+$"" } }] },
             ""tags"": { ""required"": true, ""minLength"": 1 }
           } }
         }"),
@@ -435,7 +432,7 @@ public class DefaultValidatorTests
     [Fact]
     public void RangeFormatsBounds()
     {
-        var service = new ValidationService(new ValidationMetadata(new[] { ModelValidationMetadataMap.Parse("{\"T\": {\"properties\": {\"n\": {\"displayName\": \"N\", \"validators\": [{\"name\": \"range\", \"context\": {\"minValue\": 1, \"maxValue\": 5}}]}}}}") }, DefaultValidators.All));
+        var service = new ValidationService(new ValidationMetadata(new[] { ModelValidationMetadataMap.Parse("{\"T\": {\"properties\": {\"n\": {\"displayName\": \"N\", \"rules\": [{\"validator\": \"range\", \"context\": {\"minValue\": 1, \"maxValue\": 5}}]}}}}") }, DefaultValidators.All));
         Assert.Equal("N must be between 1 and 5", Assert.Single(service.ValidateModel(new Dictionary<string, object?> { ["n"] = 9 }, "T")).ErrorMessage);
     }
 

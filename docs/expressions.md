@@ -8,7 +8,7 @@ See [security.md](security.md) for the rationale.
 
 | Where | Variables |
 |---|---|
-| Validator `condition` | `model`, `value` (the property value, or the model for model-level validators), `context` (the validator's context), `isClient`, `isServer`, plus the expression scope |
+| Rule `condition` | `model`, `value` (the property value, or the model for model-level rules), `context` (the rule's context), `isClient`, `isServer`, plus the expression scope |
 | `expression` validator | same as above |
 | Model `condition` (entity store validation) | `model`, `entityInfos`, `findEntity(id, type)`, `context`, `isClient`, `isServer`, plus the expression scope |
 

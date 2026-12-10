@@ -8,9 +8,9 @@ import type { ValidationError } from '../src/core/validation-error.js';
 
 const metadata = {
   Booking: {
-    validators: [
+    rules: [
       {
-        name: 'expression',
+        validator: 'expression',
         id: 'START_BEFORE_END',
         propertyNames: ['startDate', 'endDate'],
         context: { expression: '!model.startDate || !model.endDate || model.startDate < model.endDate', messageTemplate: 'Start must be before end' },

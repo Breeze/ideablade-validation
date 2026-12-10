@@ -1,29 +1,29 @@
 # Metadata reference
 
-Metadata is JSON. It's usually generated on the server or authored per feature, and the TypeScript and .NET libraries read the same format. A JSON Schema is in [`spec/validation-metadata.schema.json`](../spec/validation-metadata.schema.json); reference it with `$schema` for editor completion and checking (see [Referencing the schema](#referencing-the-schema)):
+Metadata is JSON: the rules, per model type and property. Each rule names the **validator** that enforces it (`required`, `range`, `expression`, or one of your own) and gives it settings, a message, an id, and when it applies. It's usually generated on the server or authored per feature, and the TypeScript and .NET libraries read the same format. A JSON Schema is in [`spec/validation-metadata.schema.json`](../spec/validation-metadata.schema.json); reference it with `$schema` for editor completion and checking (see [Referencing the schema](#referencing-the-schema)):
 
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/Breeze/ideablade-validation/main/spec/validation-metadata.schema.json",
   "global": {
-    "validators": ["breeze"]
+    "rules": ["breeze"]
   },
   "Person": {
     "properties": {
       "firstName": { "displayName": "First name", "required": true, "maxLength": 50 },
-      "email":     { "displayName": "E-mail", "validators": ["email"] },
+      "email":     { "displayName": "E-mail", "rules": ["email"] },
       "birthDate": {
         "displayName": "Date of birth",
-        "validators": [{ "name": "dateRange", "context": { "minValue": "now-120y", "maxValue": "today" } }]
+        "rules": [{ "validator": "dateRange", "context": { "minValue": "now-120y", "maxValue": "today" } }]
       }
     }
   },
   "Employee": {
     "extends": "Person",
     "condition": "!model.isTerminated",
-    "validators": [
+    "rules": [
       {
-        "name": "expression",
+        "validator": "expression",
         "id": "END_AFTER_START",
         "context": {
           "expression": "model.endDate == null || model.endDate > model.startDate",
@@ -34,26 +34,26 @@ Metadata is JSON. It's usually generated on the server or authored per feature, 
     "properties": {
       "employeeNo": {
         "displayName": "Employee #",
-        "validators": [
-          { "group": "hire", "validators": ["required", { "name": "unique" }] }
+        "rules": [
+          { "group": "hire", "rules": ["required", { "validator": "unique" }] }
         ]
       },
       "phone": {
-        "validators": [{ "name": "phone", "condition": "model.country === 'US'" }]
+        "rules": [{ "validator": "phone", "condition": "model.country === 'US'" }]
       },
       "login": {
-        "validators": [{ "name": "loginAvailable", "async": true }]
+        "rules": [{ "validator": "loginAvailable", "async": true }]
       }
     }
   }
 }
 ```
 
-**Comments.**  The top level, `global`, and every model, property, validator and group may have a `$comment`: a string, or an array of strings for one paragraph each. It is for the people who maintain the rules, to say why a rule exists or where else it is enforced. The schema allows it, and validating ignores it, like `$schema`.
+**Comments.**  The top level, `global`, and every model, property, rule and group may have a `$comment`: a string, or an array of strings for one paragraph each. It is for the people who maintain the rules, to say why a rule exists or where else it is enforced. The schema allows it, and validating ignores it, like `$schema`.
 
 Property names in the metadata are camelCase, as JavaScript objects name them. On .NET, a [naming convention](dotnet.md#property-names) maps them to PascalCase CLR properties.
 
-The global `breeze` validator in this example comes from the optional [Breeze integration](breeze.md). Without Breeze, leave it out, or reference your own data layer's validator instead ([Integrating your data layer](concepts.md#integrating-your-data-layer)).
+The global `breeze` rule in this example comes from the optional [Breeze integration](breeze.md). Without Breeze, leave it out, or use your own data layer's validator instead ([Integrating your data layer](concepts.md#integrating-your-data-layer)).
 
 > **In TempHire:** [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json) is the metadata of a real app: U.S. addresses, phone number formats, rates, dates, and rules across entities such as "a staffing resource has at least one address" (`store('Address')`) and "is at least 18 years old when hired" (`propertyNames`). The client adds metadata for its own view models in [`client-validation-metadata.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/core/validation/client-validation-metadata.ts).
 
@@ -73,7 +73,8 @@ The loaders ignore `$schema`; it is for editors only.
 [IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor) is a desktop app (Electron) for writing this metadata through forms instead of by hand. Installers for Windows, macOS and Linux are in its [latest release](https://github.com/Breeze/ideablade-validation-editor/releases/latest).
 
 - **Where the metadata lives:** JSON files; a `ModelValidationMetadataMap` object in a TypeScript file, such as TempHire's `client-validation-metadata.ts`; or a JSON string in a C# file, for `AddMetadataJson`. Several files open side by side, and the editor checks them together, as the library merges several metadata maps. Saving a TS or C# file rewrites only the metadata object or string.
-- **Checks as you type:** the schema, and this library itself: unknown validator names, expressions that don't parse, `from` and `extends` that lead nowhere, and [error keys](#error-keys) that two rules would share.
+- **Checks as you type:** the schema, and this library itself: rules with unknown validators, expressions that don't parse, `from` and `extends` that lead nowhere, and [error keys](#error-keys) that two rules would share.
+- **Older files:** metadata in the format before 0.4.0 (`validators` and `name`) is migrated when the editor opens it; it lists the files it migrated, and you save them. See [Metadata before 0.4.0](#metadata-before-040).
 - **Real names instead of free text:** it reads model types and properties from Breeze metadata and from TypeScript and C# view models and DTOs, and your application's own validators (with the context settings they read) and expression functions. It offers them in the forms and in code completion for [expressions](expressions.md), and warns about names it doesn't know.
 - **Try it:** validate a sample object against the rules as they are.
 - **The rules in plain English:** File → Print Rules (or Export Rules as HTML or PDF) writes every open metadata file as a document for people who don't read JSON or code, such as the people who decide on the rules. Each rule is one statement, such as "Date of birth must be on or before today" or "State must be given, only if Country is 'US'", with its message and its [error key](#error-keys) as the rule's ID. A `pattern` is explained step by step. An `expression` is described by its `$comment`, else its message, with the expression itself below.
@@ -82,13 +83,13 @@ The loaders ignore `$schema`; it is for editors only.
 
 | Key | Meaning |
 |---|---|
-| `global` | `{ "validators": [...] }`. These model-level validators apply to **every** model type, including types with no entry of their own. |
+| `global` | `{ "rules": [...] }`. These model-level rules apply to **every** model type, including types with no entry of their own. |
 | *model type* | A model entry (below). The key is the model type name. |
 
 You can supply several metadata documents. Entries for the same model type are **merged**:
 
-- validator lists are concatenated;
-- properties with the same name are merged (their validators are concatenated);
+- rule lists are concatenated;
+- properties with the same name are merged (their rules are concatenated);
 - scalar settings (`displayName`, `required`, `extends`, `condition`, …) take the last value.
 
 This lets a feature module add rules to a shared model.
@@ -97,9 +98,9 @@ This lets a feature module add rules to a shared model.
 
 | Key | Meaning |
 |---|---|
-| `extends` | Inherit from another model type. Inherited items are the parent's validators (which already include the globals, so nothing is duplicated) and its properties. |
+| `extends` | Inherit from another model type. Inherited items are the parent's rules (which already include the globals, so nothing is duplicated) and its properties. |
 | `condition` | Expression. When validating an **entity store**, models where this is falsy are skipped entirely. Variables: `model`, `entityInfos`, `findEntity(id, type)`, `store(type)`, `isClient`, `isServer`. If missing, the parent's condition applies. |
-| `validators` | Model-level validators. They receive the **whole model** as `value`. Their errors are about the properties they name (`propertyNames`, below), or about the model as a whole. |
+| `rules` | Model-level rules. Their validators receive the **whole model** as `value`. Their errors are about the properties they name (`propertyNames`, below), or about the model as a whole. |
 | `properties` | Map of property name → property entry. |
 
 ## Property entry
@@ -108,38 +109,38 @@ This lets a feature module add rules to a shared model.
 |---|---|
 | `from` | Inherit the rules of another model type's property, from this metadata and from the registered rule sources: `"Customer"` for the property of the same name, `"Customer.email"` for another one. See [Inheriting a property's rules](#inheriting-a-propertys-rules-from). |
 | `displayName` | Used in messages as `%displayName%`. If missing, the property name is used. |
-| `required` | Shorthand for `{ "name": "required", "id": "REQUIRED" }`. Not added if an ungrouped `required` validator is already listed. |
-| `minLength` / `maxLength` | Shorthands for the `minLength` / `maxLength` validators (ids `MIN_LENGTH` / `MAX_LENGTH`). |
-| `validators` | Property validators. They receive the property's value. |
+| `required` | Shorthand for the rule `{ "validator": "required", "id": "REQUIRED" }`. Not added if an ungrouped rule with the `required` validator is already listed. |
+| `minLength` / `maxLength` | Shorthands for rules with the `minLength` / `maxLength` validators (ids `MIN_LENGTH` / `MAX_LENGTH`). |
+| `rules` | Property rules. Their validators receive the property's value. |
 
-## Validator entry
+## Rule entry
 
-A validator can be a bare name (`"email"`) or an object:
+A rule can be a validator's name (`"email"`), for a rule with that validator's defaults, or an object:
 
 | Key | Meaning |
 |---|---|
-| `name` | Registered validator name. Required. |
-| `id` | Stable identifier, reported as `ValidationError.id`. Useful for mapping errors to help topics, or for suppressing specific rules. A model-level validator's id is also part of its error key ([Error keys](#error-keys)). |
-| `context` | Settings for the validator (`minValue`, `expression`, …) plus `messageTemplate` / `displayName` overrides. |
-| `async` | `true` selects the asynchronous validator registered under `name`. |
-| `condition` | Expression. The validator only runs when it's truthy. Variables: `model`, `value`, `context`, `isClient`, `isServer`, plus the expression scope. |
-| `propertyNames` | For a model-level validator: the properties its errors are about, such as `["startDate", "endDate"]` for a rule comparing them. Reported as `ValidationError.propertyNames`; forms show the error on each of those fields ([concepts.md](concepts.md#rules-that-span-properties)). |
+| `validator` | The registered validator that enforces the rule. Required. |
+| `id` | Stable identifier of the rule, reported as `ValidationError.id`. Useful for mapping errors to help topics, or for suppressing specific rules. A model-level rule's id is also part of its error key ([Error keys](#error-keys)). |
+| `context` | The validator's settings for this rule (`minValue`, `expression`, …) plus `messageTemplate` / `displayName` overrides. |
+| `async` | `true` selects the asynchronous validator registered under the `validator` name. |
+| `condition` | Expression. The rule only applies when it's truthy. Variables: `model`, `value`, `context`, `isClient`, `isServer`, plus the expression scope. |
+| `propertyNames` | For a model-level rule: the properties its errors are about, such as `["startDate", "endDate"]` for a rule comparing them. Reported as `ValidationError.propertyNames`; forms show the error on each of those fields ([concepts.md](concepts.md#rules-that-span-properties)). |
 
 ## Groups
 
 ```json
-{ "group": "submit", "validators": ["required", { "name": "range", "context": { "minValue": 1 } }] }
+{ "group": "submit", "rules": ["required", { "validator": "range", "context": { "minValue": 1 } }] }
 ```
 
-Grouped validators run by default, in the service and in the form integrations. To select groups, pass a rule filter:
+Grouped rules run by default, in the service and in the form integrations. To select groups, pass a rule filter:
 
 ```ts
-service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => !validator.group || validator.group === 'submit' });
+service.validateModelSync(order, 'Order', { ruleFilter: ({ group }) => !group || group === 'submit' });
 ```
 
-A rule filter also gets the property and the model type being validated; see [Rule filters](concepts.md#rule-filters).
+A rule filter gets the rule itself, with its property and the model type being validated; see [Rule filters](concepts.md#rule-filters).
 
-The form integrations also take a `group` (`validationGroup` on Angular's template-driven forms): only that group's validators run, not those without a group. To run both, pass the rule filter above instead: every form integration takes one (`validationRuleFilter` on template-driven forms).
+The form integrations also take a `group` (`validationGroup` on Angular's template-driven forms): only that group's rules run, not those without a group. To run both, pass the rule filter above instead: every form integration takes one (`validationRuleFilter` on template-driven forms).
 
 The group becomes part of the error key: `required_submit_quantity`.
 
@@ -149,15 +150,15 @@ Each error has a key (`ValidationError.key`, `Key` in .NET), the same on the cli
 
 | Rule | Key | Example |
 |---|---|---|
-| Property validator | `name[_group]_property` | `required_firstName`, `required_submit_quantity` |
-| Model-level validator with an `id` | `name[_group]_id` | `expression_END_AFTER_START` |
-| Model-level validator without an `id` | `name[_group]` | `expression` |
+| Property rule | `validator[_group]_property` | `required_firstName`, `required_submit_quantity` |
+| Model-level rule with an `id` | `validator[_group]_id` | `expression_END_AFTER_START` |
+| Model-level rule without an `id` | `validator[_group]` | `expression` |
 
-Two rules share a key when they have the same validator name and group and are either model-level rules without an `id` (or with the same one), or rules on the same property: a property rule's `id` is not part of its key, so two `expression` rules on `city` are both `expression_city`. Give model-level rules an `id`; put a second rule of the same name on a property in another group, or combine the two into one rule. `ValidationError.id` is the metadata's `id` (or the key when there is none), for telling such errors apart in code. Validators that report several errors name each one themselves, such as `breeze` (`maxLength_name`, see [breeze.md](breeze.md)) and the .NET data annotations (`required_city`).
+Two rules share a key when they have the same validator and group and are either model-level rules without an `id` (or with the same one), or rules on the same property: a property rule's `id` is not part of its key, so two `expression` rules on `city` are both `expression_city`. Give model-level rules an `id`; put a second rule with the same validator on a property in another group, or combine the two into one rule. `ValidationError.id` is the metadata's `id` (or the key when there is none), for telling such errors apart in code. Validators that report several errors name each one themselves, such as `breeze` (`maxLength_name`, see [breeze.md](breeze.md)) and the .NET data annotations (`required_city`).
 
 **Both checked, in two places:**
 
-- **Before a model type is first validated**, the service compares the keys of its rules as they run: from every metadata map, the global validators, `extends` and `from`. A clash throws `ValidationConfigurationError` (`ValidationConfigurationException` in .NET), naming the key and the rules, for example `'expression' (model-level: 'expression', model-level: 'expression')`. It's checked again after the metadata changes. Two rules that both have a `condition` are not compared, since they may never apply together (`required` when a setting is on, and `required` when it is off).
+- **Before a model type is first validated**, the service compares the keys of its rules as they run: from every metadata map, the global rules, `extends` and `from`. A clash throws `ValidationConfigurationError` (`ValidationConfigurationException` in .NET), naming the key and the rules, for example `'expression' (model-level: 'expression', model-level: 'expression')`. It's checked again after the metadata changes. Two rules that both have a `condition` are not compared, since they may never apply together (`required` when a setting is on, and `required` when it is off).
 - **After each validation**, two errors about one model with the same key are reported to `onDuplicateErrorKey` (`OnDuplicateErrorKey` in .NET, a service option). That catches what the metadata can't show: two conditional rules that do apply together, and a validator that names its own errors reporting a key a metadata rule reports too, such as `required: true` on a property that `breeze` or a `[Required]` annotation already requires. By default it warns once per model type and key, with `console.warn` (`Trace.TraceWarning` in .NET). Pass your own handler to log it elsewhere, or to throw in tests:
 
 ```ts
@@ -193,16 +194,16 @@ A view model, or a form model, often edits some properties of another model. For
 
 `from` looks the referenced property up in two places and combines what it finds:
 
-1. **The validation metadata**, as in the example above. If the metadata has an entry for `Person.firstName`, its validators and `displayName` are inherited. This includes rules that entry gets through its own `from`, so chains work.
+1. **The validation metadata**, as in the example above. If the metadata has an entry for `Person.firstName`, its rules and `displayName` are inherited. This includes rules that entry gets through its own `from`, so chains work.
 2. **The registered [rule sources](concepts.md#rule-sources)**, for rules that live outside the metadata. With `breezeRuleSource` registered, for example, `"from": "Person"` also picks up the `[Required]` and `[StringLength]` rules Breeze gets from the server model. That works even when `Person` has no metadata entry at all ([breeze.md](breeze.md#rules-for-view-models-breezerulesource)).
 
 Either one is enough. When both know the property, you get the rules of both: first the rule sources', then the metadata's, then the property's own settings. A reference that neither knows is an error.
 
 ### What's inherited, and what isn't
 
-- **Inherited:** the referenced property's validators, with their groups and conditions, and its `displayName`.
-- **Not inherited:** the referenced *model's* other properties and its model-level validators. That's the difference from `extends`, which brings in every rule of `Person`, including rules for fields the view model doesn't have.
-- **Your own settings go on top.** Anything else in the entry is added after the inherited rules: more `validators`, groups, async validators. A `displayName` replaces the inherited one. A `required`, `minLength` or `maxLength` shorthand replaces an inherited shorthand from the metadata. A rule that comes from a rule source stays, though, so a `maxLength` stricter than Breeze's adds a second check.
+- **Inherited:** the referenced property's rules, with their groups and conditions, and its `displayName`.
+- **Not inherited:** the referenced *model's* other properties and its model-level rules. That's the difference from `extends`, which brings in every rule of `Person`, including rules for fields the view model doesn't have.
+- **Your own settings go on top.** Anything else in the entry is added after the inherited rules: more `rules`, groups, rules with async validators. A `displayName` replaces the inherited one. A `required`, `minLength` or `maxLength` shorthand replaces an inherited shorthand from the metadata. A rule that comes from a rule source stays, though, so a `maxLength` stricter than Breeze's adds a second check.
 - **You can only add, not remove.** To skip an inherited rule for a particular validation, filter it out with a `ruleFilter`.
 - **Conditions and expressions** that come with the inherited rules run against *this* model. A rule that reads `model.x` sees this model's `x`, or `undefined` if it has none.
 - **Errors:** a reference that neither the metadata nor any rule source knows, and a circular chain, both throw a `ValidationConfigurationError` when the property is first validated.
@@ -212,6 +213,16 @@ Either one is enough. When both know the property, you get the rules of both: fi
 ## Message templates
 
 `%name%` placeholders are replaced from the error context, and dotted paths work: `%model.number%`. Placeholders that are always available are `%displayName%`, `%propertyName%`, `%value%`, `%modelType%`, `%validatorName%`, plus everything in the validator's `context`.
+
+## Metadata before 0.4.0
+
+Up to 0.3, the rule lists were called `validators`, and a rule named its validator with `name`:
+
+```json
+{ "global": { "validators": ["breeze"] }, "Person": { "properties": { "email": { "validators": [{ "name": "email" }] } } } }
+```
+
+Since 0.4.0 they are `rules` and `validator`; nothing else changed. The libraries no longer read the old format: loading it throws `ValidationConfigurationError` (`ValidationConfigurationException` in .NET), naming the model type and property. To migrate, open the files in [IdeaBlade Validation Editor](#editing-metadata-in-the-editor), which converts JSON, TypeScript and C# metadata when it opens them, and save them. By hand, rename every `validators` key to `rules`, and `name` to `validator` in each rule object.
 
 ## Loading metadata at runtime
 

@@ -11,9 +11,9 @@ public class FromReferenceTests
     private const string Base = """
         {
           "Customer": {
-            "validators": [{ "name": "expression", "context": { "expression": "false", "messageTemplate": "model rule" } }],
+            "rules": [{ "validator": "expression", "context": { "expression": "false", "messageTemplate": "model rule" } }],
             "properties": {
-              "email": { "displayName": "E-mail", "required": true, "validators": ["email"] },
+              "email": { "displayName": "E-mail", "required": true, "rules": ["email"] },
               "name": { "displayName": "Name", "maxLength": 5 },
               "phone": { "required": true }
             }
@@ -47,25 +47,25 @@ public class FromReferenceTests
     }
 
     [Fact]
-    public void OwnValidatorsGoAfterTheInheritedOnes()
+    public void OwnRulesGoAfterTheInheritedOnes()
     {
         var service = CreateService(Base, null, """
             { "CustomerEdit": { "properties": { "email": {
               "from": "Customer",
-              "validators": [
-                { "name": "expression", "context": { "expression": "!value || value.endsWith('.com')", "messageTemplate": "%displayName% must be a .com address" } },
-                { "group": "signup", "validators": ["required"] }
+              "rules": [
+                { "validator": "expression", "context": { "expression": "!value || value.endsWith('.com')", "messageTemplate": "%displayName% must be a .com address" } },
+                { "group": "signup", "rules": ["required"] }
               ]
             } } } }
             """);
 
         var property = service.ValidationMetadata.GetModelMetadata("CustomerEdit").GetProperty("email")!;
-        Assert.Equal(new[] { "email:", "expression:", "required:signup", "required:" }, property.Validators.Select(v => $"{v.Name}:{v.Group}"));
+        Assert.Equal(new[] { "email:", "expression:", "required:signup", "required:" }, property.Rules.Select(r => $"{r.Validator}:{r.Group}"));
         Assert.Equal(new[] { "E-mail is not a valid email address", "E-mail must be a .com address" },
             service.ValidateModel(Model(("email", "nope")), "CustomerEdit").Select(e => e.ErrorMessage));
 
-        // The extra validators belong to CustomerEdit only; the source property is unchanged.
-        Assert.Equal(new[] { "email", "required" }, service.ValidationMetadata.GetModelMetadata("Customer").GetProperty("email")!.Validators.Select(v => v.Name));
+        // The extra rules belong to CustomerEdit only; the source property is unchanged.
+        Assert.Equal(new[] { "email", "required" }, service.ValidationMetadata.GetModelMetadata("Customer").GetProperty("email")!.Rules.Select(r => r.Validator));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class FromReferenceTests
 
         public PropertyValidationConfig? GetPropertyRules(string modelType, string propertyName) =>
             modelType == "Server" && propertyName == "code"
-                ? new PropertyValidationConfig { DisplayName = "Server code", Validators = { new ValidatorConfig("shout") } }
+                ? new PropertyValidationConfig { DisplayName = "Server code", Rules = { new RuleConfig("shout") } }
                 : null;
     }
 

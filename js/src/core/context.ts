@@ -30,7 +30,7 @@ export interface ValidationContext extends ValidationContextBase {
   /** The property being validated, for a property validator. */
   propertyName?: string;
   /**
-   * For a model-level validator: the properties its errors are about. Set from the metadata (`propertyNames`), or by
+   * For a model-level rule: the properties its errors are about. Set from the metadata (`propertyNames`), or by
    * the validator itself. See `ValidationError.propertyNames`.
    */
   propertyNames?: readonly string[];

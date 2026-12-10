@@ -8,7 +8,7 @@ The integration works in both directions, and you can use either one or both tog
 
 ## 1. Breeze's validation inside this framework (`breeze` validator)
 
-Register `breezeValidator` and reference it from metadata, typically as a **global** validator so that every entity is checked against Breeze's validators: the server metadata's `required`, `maxLength`, data type validators, and your own Breeze validators.
+Register `breezeValidator` and reference it from metadata, typically in a **global** rule so that every entity is checked against Breeze's validators: the server metadata's `required`, `maxLength`, data type validators, and your own Breeze validators.
 
 ```ts
 import { breezeValidator } from 'ideablade-validation/breeze';
@@ -17,7 +17,7 @@ createValidationService({ metadata, validators: [breezeValidator] });
 ```
 
 ```json
-{ "global": { "validators": ["breeze"] } }
+{ "global": { "rules": ["breeze"] } }
 ```
 
 The validator runs the entity's Breeze validators itself - each property's, then the entity type's - and maps each Breeze `ValidationError` to a framework `ValidationError`. It never calls `validateEntity()`: nothing is recorded on the entity and no Breeze event is raised, so it's safe to run while a UI renders, and the entity's own validation state stays Breeze's.
@@ -28,7 +28,7 @@ The validator runs the entity's Breeze validators itself - each property's, then
 
 Non-entities are ignored.
 
-> **In TempHire:** [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json) starts with `{ "global": { "validators": ["breeze"] } }`, and the client registers `breezeValidator` in [`app.config.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/app.config.ts).
+> **In TempHire:** [`validation.metadata.json`](https://github.com/Breeze/temphire.server/blob/main/TempHire.Server/Validation/validation.metadata.json) starts with `{ "global": { "rules": ["breeze"] } }`, and the client registers `breezeValidator` in [`app.config.ts`](https://github.com/Breeze/temphire.angular/blob/master/client/src/app/app.config.ts).
 
 ### On form fields
 
@@ -45,7 +45,7 @@ Rules that `installBreezeValidators` added to Breeze (section 2) are left out he
 
 ### On the server
 
-There's no Breeze on a .NET server, but Breeze's rules come from the server model's data annotations. Register the .NET `DataAnnotationsValidator` under the same name, and the same `{ "global": { "validators": ["breeze"] } }` runs those annotations there ([dotnet.md](dotnet.md#data-annotations)):
+There's no Breeze on a .NET server, but Breeze's rules come from the server model's data annotations. Register the .NET `DataAnnotationsValidator` under the same name, and the same `{ "global": { "rules": ["breeze"] } }` runs those annotations there ([dotnet.md](dotnet.md#data-annotations)):
 
 ```csharp
 services.AddIdeaBladeValidation(v => v.AddMetadataFile("validation.metadata.json").AddDataAnnotations("breeze"));
@@ -79,7 +79,7 @@ import { installBreezeValidators } from 'ideablade-validation/breeze';
 const uninstall = installBreezeValidators(manager.metadataStore, validationService, {
   // entityTypes: ['Customer', 'Order'],   // default: all entity types
   // includeAsync: true,                    // async rules run on save / validateEntityAsync (Breeze 3)
-  // validationOptions: { ruleFilter: ({ validator }) => validator.group !== 'submit' },
+  // validationOptions: { ruleFilter: ({ group }) => group !== 'submit' },
 });
 ```
 

@@ -13,7 +13,7 @@ const metadata = {
   User: {
     properties: {
       name: { displayName: 'Name', required: true },
-      login: { displayName: 'Login', validators: [{ name: 'available', async: true }] },
+      login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] },
     },
   },
 };
@@ -86,7 +86,7 @@ describe('useValidation: groups', () => {
     Order: {
       properties: {
         name: { displayName: 'Name', required: true },
-        code: { displayName: 'Code', validators: [{ group: 'submit', validators: ['required'] }] },
+        code: { displayName: 'Code', rules: [{ group: 'submit', rules: ['required'] }] },
       },
     },
   };
@@ -112,7 +112,7 @@ describe('useValidation: groups', () => {
   });
 
   it('narrows the group further with a rule filter', () => {
-    const { result } = renderOrder({ group: 'submit', ruleFilter: ({ validator }) => validator.name !== 'required' });
+    const { result } = renderOrder({ group: 'submit', ruleFilter: ({ validator }) => validator !== 'required' });
     expect(result.current.errors).toEqual([]);
   });
 });
@@ -123,7 +123,7 @@ describe('useEntityStoreValidation', () => {
     const entities$ = new Subject<{ entityType: string; entity: unknown }[]>();
     const store = { entities$ };
     const wrapper = ({ children }: { children: ReactNode }) => <ValidationProvider service={service}>{children}</ValidationProvider>;
-    const { result } = renderHook(() => useEntityStoreValidation(store, { ruleFilter: ({ validator }) => !validator.async }), { wrapper });
+    const { result } = renderHook(() => useEntityStoreValidation(store, { ruleFilter: (rule) => !rule.async }), { wrapper });
     expect(result.current).toBeUndefined();
     act(() => entities$.next([{ entityType: 'User', entity: { name: '' } }]));
     await waitFor(() => expect(result.current?.validationErrors).toHaveLength(1));
@@ -133,16 +133,16 @@ describe('useEntityStoreValidation', () => {
 describe('useValidation: the model as a whole', () => {
   const bookingMetadata = {
     Booking: {
-      validators: [
+      rules: [
         {
-          name: 'expression',
+          validator: 'expression',
           id: 'START_BEFORE_END',
           propertyNames: ['startDate', 'endDate'],
           context: { expression: 'model.startDate < model.endDate', messageTemplate: 'Start must be before end' },
         },
-        { name: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
+        { validator: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
       ],
-      properties: { reason: { displayName: 'Reason', validators: [{ name: 'required', condition: "model.kind === 'other'" }] } },
+      properties: { reason: { displayName: 'Reason', rules: [{ validator: 'required', condition: "model.kind === 'other'" }] } },
     },
   };
 
@@ -174,16 +174,16 @@ describe('useValidation: the model as a whole', () => {
 describe('ValidationForm', () => {
   const metadata = {
     Booking: {
-      validators: [
+      rules: [
         {
-          name: 'expression',
+          validator: 'expression',
           id: 'START_BEFORE_END',
           propertyNames: ['startDate', 'endDate'],
           context: { expression: 'model.startDate < model.endDate', messageTemplate: 'Start must be before end' },
         },
-        { name: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
+        { validator: 'expression', id: 'GOOD_BOOKING', context: { expression: "model.note !== 'bad'", messageTemplate: 'Not a good booking' } },
       ],
-      properties: { note: { displayName: 'Note', validators: [{ name: 'maxLength', context: { maxLength: 3 } }] } },
+      properties: { note: { displayName: 'Note', rules: [{ validator: 'maxLength', context: { maxLength: 3 } }] } },
     },
   };
 
@@ -229,7 +229,7 @@ describe('ValidationForm', () => {
   it("runs async rules on the form's current values, and re-runs them when another field changes", async () => {
     // Taken only in the acme domain: the async rule reads another field.
     const service = createValidationService({
-      metadata: { Account: { properties: { login: { displayName: 'Login', validators: [{ name: 'available', async: true }] } } } },
+      metadata: { Account: { properties: { login: { displayName: 'Login', rules: [{ validator: 'available', async: true }] } } } },
       validators: [
         asyncValidator('available', (login, { model }) => of(!(login === 'taken' && model.domain === 'acme')).pipe(delay(10)), '%displayName% is taken'),
       ],

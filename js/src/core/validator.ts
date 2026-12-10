@@ -1,7 +1,7 @@
 import { type Observable, catchError, defaultIfEmpty, from, isObservable, last, map, of } from 'rxjs';
 
 import type { ValidationContext, ValidationContextBase, ValidatorFunctionContext } from './context.js';
-import type { ValidatorMetadata } from './metadata.js';
+import type { RuleInfo } from './metadata.js';
 import { ValidationError } from './validation-error.js';
 
 /** Sync validator result: one or more errors, or null when valid. */
@@ -15,13 +15,13 @@ export interface Validator {
   readonly group: string | undefined;
   readonly context?: Partial<ValidationContextBase>;
   readonly isAsync: boolean;
-  /** Set by the framework to the metadata the validator was created from. */
-  metadata?: ValidatorMetadata;
+  /** Set by the framework to the rule the validator was created for. */
+  rule?: RuleInfo;
   validate(value: unknown, context?: ValidationContext): SyncValidationOutcome | AsyncValidationOutcome;
   /**
    * Optional, for sync validators: a complete check that may be asynchronous. `validateModelAsync` and `validate`
    * use it instead of `validate`, so a validator whose source has both sync and async rules (such as `breeze`)
-   * needs only one metadata entry and runs each rule once.
+   * needs only one rule and runs each Breeze rule once.
    */
   validateAsync?(value: unknown, context?: ValidationContext): AsyncValidationOutcome;
 }
@@ -64,7 +64,7 @@ export function errorKey(name: string, group: string | undefined, propertyName: 
 
 /** Base class with key/context helpers shared by all validators. */
 export abstract class ValidatorBase {
-  metadata?: ValidatorMetadata;
+  rule?: RuleInfo;
 
   protected constructor(
     readonly name: string,
@@ -77,7 +77,7 @@ export abstract class ValidatorBase {
    * with the same validator name (several `expression` rules, say) get keys of their own when they have an `id`.
    */
   protected getKey(context?: ValidationContext): string {
-    return errorKey(this.name, this.group, context?.propertyName, this.metadata?.id);
+    return errorKey(this.name, this.group, context?.propertyName, this.rule?.id);
   }
 
   protected getValidatorFunctionContext(value: unknown, context?: ValidationContext): ValidatorFunctionContext {

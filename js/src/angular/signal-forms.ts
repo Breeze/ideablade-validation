@@ -19,10 +19,10 @@ import type { Observable, Subscription } from 'rxjs';
 
 import type { GlobalValidationContext } from '../core/context.js';
 import { ErrorVisibility } from '../core/error-visibility.js';
-import type { ValidatorMetadata } from '../core/metadata.js';
+import type { RuleInfo } from '../core/metadata.js';
 import type { ValidationError } from '../core/validation-error.js';
-import { bothFilters, inGroup, ruleFilterOf } from '../core/rule-filter.js';
-import { type ReadonlyMetadata, type RuleFilter, ValidationService, type ValidatorPredicate } from '../core/validation-service.js';
+import { bothFilters, inGroup } from '../core/rule-filter.js';
+import { type ReadonlyMetadata, type RuleFilter, ValidationService } from '../core/validation-service.js';
 import { trackVisibility } from './index.js';
 
 export interface ValidateWithMetadataOptions {
@@ -31,14 +31,12 @@ export interface ValidateWithMetadataOptions {
    * (such as `breezeModelType`).
    */
   modelType?: string | ((model: unknown) => string | undefined);
-  /** Validator group; only the rules of that group run. Default: all rules. */
+  /** Rule group; only the rules of that group run. Default: all rules. */
   group?: string;
   /** Extra context passed to the validators. */
   context?: GlobalValidationContext;
   /** Decides which rules run, within the group if there is one. Default: all rules. */
   ruleFilter?: RuleFilter;
-  /** @deprecated Use `ruleFilter`, which wins when both are set. */
-  predicate?: ValidatorPredicate;
   /** Debounce for async rules, in ms. Default 300. */
   debounce?: number;
   /** The service to use. Default: `inject(ValidationService)`, so call this in the schema function of `form()`. */
@@ -97,10 +95,10 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
   const visibility = options.visibility !== undefined ? options.visibility : options.service ? null : injectVisibility();
   // Signal Forms replaces the model with a copy on every change: the visibility follows it from copy to copy.
   let previous: unknown;
-  const ruleFilter = bothFilters(inGroup(options.group), ruleFilterOf(options));
+  const ruleFilter = bothFilters(inGroup(options.group), options.ruleFilter);
   // Async validators, and sync ones with an async complete check (such as Breeze's, which may include async rules).
-  const isAsync = (v: ReadonlyMetadata<ValidatorMetadata>) => v.async || !!v.getValidator().validateAsync;
-  const asyncRuleFilter: RuleFilter = (rule) => isAsync(rule.validator) && ruleFilter(rule);
+  const isAsync = (rule: ReadonlyMetadata<RuleInfo>) => rule.async || !!rule.getValidator().validateAsync;
+  const asyncRuleFilter: RuleFilter = (rule) => isAsync(rule) && ruleFilter(rule);
 
   const modelTypeOf = (model: unknown): string => {
     const modelType =

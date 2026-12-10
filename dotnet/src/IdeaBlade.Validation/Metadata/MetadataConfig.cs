@@ -8,73 +8,74 @@ using IdeaBlade.Validation.Expressions;
 
 namespace IdeaBlade.Validation.Metadata
 {
-    /// <summary>An entry in a <c>validators</c> list: a <see cref="ValidatorConfig"/> or a <see cref="ValidatorGroupConfig"/>.</summary>
-    public abstract class ValidatorEntryConfig
+    /// <summary>An entry in a <c>rules</c> list: a <see cref="RuleConfig"/> or a <see cref="RuleGroupConfig"/>.</summary>
+    public abstract class RuleOrGroupConfig
     {
-        internal ValidatorEntryConfig() { }
+        internal RuleOrGroupConfig() { }
     }
 
-    /// <summary>Configures one usage of a validator.</summary>
-    public sealed class ValidatorConfig : ValidatorEntryConfig
+    /// <summary>Configures one rule: the validator that enforces it, the validator's settings and message, and when it applies.</summary>
+    public sealed class RuleConfig : RuleOrGroupConfig
     {
-        public ValidatorConfig(string name) { Name = name; }
+        public RuleConfig(string validator) { Validator = validator; }
 
-        /// <summary>Registered validator name.</summary>
-        public string Name { get; }
-        /// <summary>Optional stable identifier reported as <see cref="ValidationError.Id"/>.</summary>
+        /// <summary>Name of the registered validator that enforces the rule.</summary>
+        public string Validator { get; }
+        /// <summary>Optional stable identifier of the rule, reported as <see cref="ValidationError.Id"/>.</summary>
         public string? Id { get; set; }
-        /// <summary>Validator configuration and message template.</summary>
+        /// <summary>The validator's settings for this rule, and the message template.</summary>
         public IDictionary<string, object?>? Context { get; set; }
-        /// <summary>True to select the asynchronous validator registered under <see cref="Name"/>.</summary>
+        /// <summary>True to use the asynchronous validator registered under <see cref="Validator"/>.</summary>
         public bool Async { get; set; }
-        /// <summary>Expression; the validator only runs when it evaluates truthy.</summary>
+        /// <summary>Expression; the rule only applies when it evaluates truthy.</summary>
         public string? Condition { get; set; }
         /// <summary>
-        /// For a model-level validator: the properties its errors are about, such as <c>["startDate", "endDate"]</c>
+        /// For a model-level rule: the properties its errors are about, such as <c>["startDate", "endDate"]</c>
         /// for a rule that compares them (<see cref="ValidationError.PropertyNames"/>).
         /// </summary>
         public IList<string>? PropertyNames { get; set; }
 
-        public static implicit operator ValidatorConfig(string name) => new ValidatorConfig(name);
+        /// <summary>A rule with the named validator and its defaults.</summary>
+        public static implicit operator RuleConfig(string validator) => new RuleConfig(validator);
     }
 
-    /// <summary>A named group of validators.</summary>
-    public sealed class ValidatorGroupConfig : ValidatorEntryConfig
+    /// <summary>A named group of rules.</summary>
+    public sealed class RuleGroupConfig : RuleOrGroupConfig
     {
-        public ValidatorGroupConfig(string group, IEnumerable<ValidatorConfig> validators)
+        public RuleGroupConfig(string group, IEnumerable<RuleConfig> rules)
         {
             Group = group;
-            Validators = validators.ToList();
+            Rules = rules.ToList();
         }
 
         public string Group { get; }
-        public IList<ValidatorConfig> Validators { get; }
+        public IList<RuleConfig> Rules { get; }
     }
 
     public sealed class PropertyValidationConfig
     {
         /// <summary>
         /// Inherit the rules of another model type's property: <c>"Customer"</c> for the property of the same name, or
-        /// <c>"Customer.email"</c>. The property gets that property's validators and display name, from the metadata and
+        /// <c>"Customer.email"</c>. The property gets that property's rules and display name, from the metadata and
         /// from the registered <see cref="IValidationRuleSource"/>s; its own settings are added on top.
         /// </summary>
         public string? From { get; set; }
         public string? DisplayName { get; set; }
-        /// <summary>Shorthand for the <c>required</c> validator.</summary>
+        /// <summary>Shorthand for a rule with the <c>required</c> validator.</summary>
         public bool? Required { get; set; }
-        /// <summary>Shorthand for the <c>minLength</c> validator.</summary>
+        /// <summary>Shorthand for a rule with the <c>minLength</c> validator.</summary>
         public int? MinLength { get; set; }
-        /// <summary>Shorthand for the <c>maxLength</c> validator.</summary>
+        /// <summary>Shorthand for a rule with the <c>maxLength</c> validator.</summary>
         public int? MaxLength { get; set; }
-        public IList<ValidatorEntryConfig> Validators { get; set; } = new List<ValidatorEntryConfig>();
+        public IList<RuleOrGroupConfig> Rules { get; set; } = new List<RuleOrGroupConfig>();
     }
 
     public sealed class ModelValidationConfig
     {
-        /// <summary>Name of another model type whose validators and properties are inherited.</summary>
+        /// <summary>Name of another model type whose rules and properties are inherited.</summary>
         public string? Extends { get; set; }
-        /// <summary>Model-level validators; they receive the whole model as value.</summary>
-        public IList<ValidatorEntryConfig> Validators { get; set; } = new List<ValidatorEntryConfig>();
+        /// <summary>Model-level rules; their validators receive the whole model as value.</summary>
+        public IList<RuleOrGroupConfig> Rules { get; set; } = new List<RuleOrGroupConfig>();
         public IDictionary<string, PropertyValidationConfig> Properties { get; set; } = new Dictionary<string, PropertyValidationConfig>(StringComparer.Ordinal);
         /// <summary>Expression; models for which it is falsy are skipped when validating an entity store.</summary>
         public string? Condition { get; set; }
@@ -82,16 +83,25 @@ namespace IdeaBlade.Validation.Metadata
 
     public sealed class GlobalMetadataConfig
     {
-        /// <summary>Validators applied to every model type.</summary>
-        public IList<ValidatorEntryConfig> Validators { get; set; } = new List<ValidatorEntryConfig>();
+        /// <summary>Rules applied to every model type.</summary>
+        public IList<RuleOrGroupConfig> Rules { get; set; } = new List<RuleOrGroupConfig>();
     }
 
     /// <summary>
     /// Validation metadata keyed by model type, plus an optional <c>global</c> section. Same JSON format as the
     /// TypeScript package (see spec/validation-metadata.schema.json).
     /// </summary>
+    /// <remarks>
+    /// Metadata in the format before IdeaBlade Validation 0.4.0 (<c>validators</c> lists, rules with a <c>name</c>) is not
+    /// read: it throws a <see cref="ValidationConfigurationException"/> that says how to migrate it.
+    /// </remarks>
     public sealed class ModelValidationMetadataMap
     {
+        /// <summary>The message for metadata in the format before 0.4.0, after where it was found.</summary>
+        internal const string OldFormatMessage =
+            "'validators' is now 'rules' (IdeaBlade Validation 0.4.0); in a rule, 'name' is now 'validator'. " +
+            "Open the metadata in IdeaBlade Validation Editor to migrate it.";
+
         public GlobalMetadataConfig? Global { get; set; }
         public IDictionary<string, ModelValidationConfig> Models { get; } = new Dictionary<string, ModelValidationConfig>(StringComparer.Ordinal);
 
@@ -133,7 +143,7 @@ namespace IdeaBlade.Validation.Metadata
                 if (prop.Name == "$schema" || prop.Name == "$comment") continue;
                 if (prop.Name == "global")
                 {
-                    map.Global = new GlobalMetadataConfig { Validators = ReadValidators(prop.Value, "global.validators") };
+                    map.Global = ReadGlobal(prop.Value);
                     continue;
                 }
                 map.Models[prop.Name] = ReadModel(prop.Value, prop.Name);
@@ -141,9 +151,29 @@ namespace IdeaBlade.Validation.Metadata
             return map;
         }
 
+        /// <summary>Throws the migration error when <paramref name="el"/> has a <c>validators</c> key (the format before 0.4.0).</summary>
+        private static void RejectValidatorsKey(JsonElement el, string path)
+        {
+            if (el.ValueKind == JsonValueKind.Object && el.TryGetProperty("validators", out _))
+                throw OldFormat(path + ".validators");
+        }
+
+        private static ValidationConfigurationException OldFormat(string path, string? rule = null) =>
+            new ValidationConfigurationException($"Validation metadata in the old format at '{path}'{(rule != null ? " (" + rule + ")" : "")}: {OldFormatMessage}");
+
+        private static GlobalMetadataConfig ReadGlobal(JsonElement el)
+        {
+            if (el.ValueKind != JsonValueKind.Object) throw new ValidationConfigurationException("'global' must be an object");
+            RejectValidatorsKey(el, "global");
+            var global = new GlobalMetadataConfig();
+            if (el.TryGetProperty("rules", out var rules)) global.Rules = ReadRules(rules, "global.rules");
+            return global;
+        }
+
         private static ModelValidationConfig ReadModel(JsonElement el, string path)
         {
             if (el.ValueKind != JsonValueKind.Object) throw new ValidationConfigurationException($"'{path}' must be an object");
+            RejectValidatorsKey(el, path);
             var model = new ModelValidationConfig();
             foreach (var prop in el.EnumerateObject())
             {
@@ -151,7 +181,7 @@ namespace IdeaBlade.Validation.Metadata
                 {
                     case "extends": model.Extends = prop.Value.GetString(); break;
                     case "condition": model.Condition = prop.Value.GetString(); break;
-                    case "validators": model.Validators = ReadValidators(prop.Value, path + ".validators"); break;
+                    case "rules": model.Rules = ReadRules(prop.Value, path + ".rules"); break;
                     case "properties":
                         foreach (var p in prop.Value.EnumerateObject()) model.Properties[p.Name] = ReadProperty(p.Value, path + ".properties." + p.Name);
                         break;
@@ -163,6 +193,7 @@ namespace IdeaBlade.Validation.Metadata
         private static PropertyValidationConfig ReadProperty(JsonElement el, string path)
         {
             if (el.ValueKind != JsonValueKind.Object) throw new ValidationConfigurationException($"'{path}' must be an object");
+            RejectValidatorsKey(el, path);
             var config = new PropertyValidationConfig();
             foreach (var prop in el.EnumerateObject())
             {
@@ -173,35 +204,38 @@ namespace IdeaBlade.Validation.Metadata
                     case "required": config.Required = prop.Value.ValueKind == JsonValueKind.True; break;
                     case "minLength": config.MinLength = prop.Value.ValueKind == JsonValueKind.Number ? prop.Value.GetInt32() : (int?)null; break;
                     case "maxLength": config.MaxLength = prop.Value.ValueKind == JsonValueKind.Number ? prop.Value.GetInt32() : (int?)null; break;
-                    case "validators": config.Validators = ReadValidators(prop.Value, path + ".validators"); break;
+                    case "rules": config.Rules = ReadRules(prop.Value, path + ".rules"); break;
                 }
             }
             return config;
         }
 
-        private static IList<ValidatorEntryConfig> ReadValidators(JsonElement el, string path)
+        private static IList<RuleOrGroupConfig> ReadRules(JsonElement el, string path)
         {
-            if (el.ValueKind == JsonValueKind.Object && el.TryGetProperty("validators", out var inner)) el = inner; // { "validators": [...] } in global
             if (el.ValueKind != JsonValueKind.Array) throw new ValidationConfigurationException($"'{path}' must be an array");
-            var list = new List<ValidatorEntryConfig>();
+            var list = new List<RuleOrGroupConfig>();
             foreach (var item in el.EnumerateArray())
             {
                 if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("group", out var group) && group.ValueKind == JsonValueKind.String)
                 {
-                    var validators = item.TryGetProperty("validators", out var v) ? ReadValidators(v, path + "." + group.GetString()).OfType<ValidatorConfig>() : Enumerable.Empty<ValidatorConfig>();
-                    list.Add(new ValidatorGroupConfig(group.GetString()!, validators));
+                    var groupPath = path + "." + group.GetString();
+                    RejectValidatorsKey(item, groupPath);
+                    var rules = item.TryGetProperty("rules", out var r) ? ReadRules(r, groupPath).OfType<RuleConfig>() : Enumerable.Empty<RuleConfig>();
+                    list.Add(new RuleGroupConfig(group.GetString()!, rules));
                 }
-                else list.Add(ReadValidator(item, path));
+                else list.Add(ReadRule(item, path));
             }
             return list;
         }
 
-        private static ValidatorConfig ReadValidator(JsonElement el, string path)
+        private static RuleConfig ReadRule(JsonElement el, string path)
         {
-            if (el.ValueKind == JsonValueKind.String) return new ValidatorConfig(el.GetString()!);
-            if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String)
-                throw new ValidationConfigurationException($"Validator config in '{path}' lacks a name: {el.GetRawText()}");
-            var config = new ValidatorConfig(name.GetString()!);
+            if (el.ValueKind == JsonValueKind.String) return new RuleConfig(el.GetString()!);
+            if (el.ValueKind == JsonValueKind.Object && !el.TryGetProperty("validator", out _) && el.TryGetProperty("name", out _))
+                throw OldFormat(path, el.GetRawText());
+            if (el.ValueKind != JsonValueKind.Object || !el.TryGetProperty("validator", out var validator) || validator.ValueKind != JsonValueKind.String)
+                throw new ValidationConfigurationException($"Rule in '{path}' lacks a validator: {el.GetRawText()}");
+            var config = new RuleConfig(validator.GetString()!);
             if (el.TryGetProperty("id", out var id)) config.Id = id.GetString();
             if (el.TryGetProperty("async", out var async)) config.Async = async.ValueKind == JsonValueKind.True;
             if (el.TryGetProperty("condition", out var condition)) config.Condition = condition.GetString();
@@ -213,7 +247,7 @@ namespace IdeaBlade.Validation.Metadata
         }
     }
 
-    /// <summary>Thrown for metadata that cannot be honoured (unknown validator, failing condition, ...).</summary>
+    /// <summary>Thrown for metadata that cannot be honoured (unknown validator, failing condition, the format before 0.4.0, ...).</summary>
     public class ValidationConfigurationException : Exception
     {
         public ValidationConfigurationException(string message, Exception? inner = null) : base(message, inner) { }
