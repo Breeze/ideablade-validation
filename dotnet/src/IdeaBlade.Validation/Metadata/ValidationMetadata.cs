@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using IdeaBlade.Validation.Expressions;
 
 namespace IdeaBlade.Validation.Metadata
 {
     /// <summary>Metadata describing one usage of a validator.</summary>
-    public sealed class ValidatorMetadata
+    public sealed class ValidatorMetadata : IReadOnlyValidatorMetadata
     {
         private readonly ValidationMetadata _owner;
         private readonly ConcurrentDictionary<bool, ValidatorBase> _validators = new ConcurrentDictionary<bool, ValidatorBase>();
@@ -32,6 +33,26 @@ namespace IdeaBlade.Validation.Metadata
 
         /// <summary>The configured validator context (from the metadata).</summary>
         public ValidationContextBase Context => _context ?? (_context = new ValidationContextBase(Config.Context));
+
+        private IList<string>? _wrappedPropertyNames;
+        private IReadOnlyList<string>? _readOnlyPropertyNames;
+
+        IReadOnlyList<string>? IReadOnlyValidatorMetadata.PropertyNames
+        {
+            get
+            {
+                var names = Config.PropertyNames;
+                if (names == null) return null;
+                if (!ReferenceEquals(names, _wrappedPropertyNames))
+                {
+                    _readOnlyPropertyNames = new ReadOnlyCollection<string>(names);
+                    _wrappedPropertyNames = names;
+                }
+                return _readOnlyPropertyNames;
+            }
+        }
+
+        IReadOnlyDictionary<string, object?> IReadOnlyValidatorMetadata.Context => Context;
 
         /// <summary>Evaluates the condition (if any). Variables: context, model, value, isClient, isServer and the expression scope.</summary>
         public bool EvalCondition(ValidationContext context, Func<ValidationContext, ValidationContext>? contextResolver = null)
@@ -120,7 +141,7 @@ namespace IdeaBlade.Validation.Metadata
     }
 
     /// <summary>Validation metadata for one property of a model.</summary>
-    public sealed class PropertyMetadata
+    public sealed class PropertyMetadata : IReadOnlyPropertyMetadata
     {
         private readonly ValidationMetadata _owner;
         private IReadOnlyList<ValidatorMetadata>? _validators;
@@ -205,6 +226,8 @@ namespace IdeaBlade.Validation.Metadata
             }
         }
 
+        IReadOnlyList<IReadOnlyValidatorMetadata> IReadOnlyPropertyMetadata.Validators => Validators;
+
         /// <summary>
         /// Reads this property's value from a model. On a CLR object, the property is the one <paramref name="namingConvention"/>
         /// names (<c>stateId</c> → <c>StateId</c> by default), else the one of the metadata's name, else one that
@@ -221,7 +244,7 @@ namespace IdeaBlade.Validation.Metadata
     }
 
     /// <summary>Validation metadata for a model type.</summary>
-    public sealed class ModelMetadata
+    public sealed class ModelMetadata : IReadOnlyModelMetadata
     {
         private IReadOnlyList<ValidatorMetadata>? _validators;
         private IReadOnlyList<PropertyMetadata>? _properties;
@@ -307,6 +330,11 @@ namespace IdeaBlade.Validation.Metadata
         }
 
         public PropertyMetadata? GetProperty(string propertyName) => Properties.FirstOrDefault(p => p.PropertyName == propertyName);
+
+        IReadOnlyModelMetadata? IReadOnlyModelMetadata.Parent => Parent;
+        IReadOnlyList<IReadOnlyValidatorMetadata> IReadOnlyModelMetadata.Validators => Validators;
+        IReadOnlyList<IReadOnlyPropertyMetadata> IReadOnlyModelMetadata.Properties => Properties;
+        IReadOnlyPropertyMetadata? IReadOnlyModelMetadata.GetProperty(string propertyName) => GetProperty(propertyName);
 
         private volatile bool _keysChecked;
 

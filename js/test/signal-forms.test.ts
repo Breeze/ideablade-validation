@@ -259,7 +259,7 @@ describe('validateWithMetadata (Signal Forms): groups', () => {
   });
 
   it('runs only the rules the rule filter keeps', () => {
-    const orderForm = createForm({ ruleFilter: (v) => !v.group });
+    const orderForm = createForm({ ruleFilter: ({ validator }) => !validator.group });
     expect(kinds(orderForm.name().errors())).toEqual(['required_name']);
     expect(orderForm.code().errors()).toEqual([]);
   });

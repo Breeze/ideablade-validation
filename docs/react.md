@@ -54,7 +54,7 @@ The hook validates the whole model, so a rule spanning properties, such as "star
 | `deps` | Extra dependencies that trigger re-validation (see below) |
 | `disabled` | Skip validation, for example while loading |
 | `group` | Run only that group's rules (default: all). `ruleFilter` narrows them further |
-| `ruleFilter`, `context`, `store`, `expressionScope`, … | Passed to the service. `predicate` is the deprecated old name of `ruleFilter` |
+| `ruleFilter`, `context`, `store`, `expressionScope`, … | Passed to the service ([Rule filters](concepts.md#rule-filters)). `predicate` is the deprecated two-argument predecessor of `ruleFilter` |
 
 **Objects mutated in place** (Breeze entities, MobX objects) keep the same identity, so React can't see that they changed. When the model is in the service's [entity store](concepts.md#scopes-a-service-and-its-entity-store), the hook re-validates whenever the store reports a change. Otherwise, pass what changed in `deps`, or call `revalidate()`:
 

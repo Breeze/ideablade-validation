@@ -22,7 +22,7 @@ import { ErrorVisibility } from '../core/error-visibility.js';
 import type { ValidatorMetadata } from '../core/metadata.js';
 import type { ValidationError } from '../core/validation-error.js';
 import { bothFilters, inGroup, ruleFilterOf } from '../core/rule-filter.js';
-import { type RuleFilter, ValidationService } from '../core/validation-service.js';
+import { type ReadonlyMetadata, type RuleFilter, ValidationService, type ValidatorPredicate } from '../core/validation-service.js';
 import { trackVisibility } from './index.js';
 
 export interface ValidateWithMetadataOptions {
@@ -37,8 +37,8 @@ export interface ValidateWithMetadataOptions {
   context?: GlobalValidationContext;
   /** Decides which rules run, within the group if there is one. Default: all rules. */
   ruleFilter?: RuleFilter;
-  /** @deprecated Renamed to `ruleFilter`, which wins when both are set. */
-  predicate?: RuleFilter;
+  /** @deprecated Use `ruleFilter`, which wins when both are set. */
+  predicate?: ValidatorPredicate;
   /** Debounce for async rules, in ms. Default 300. */
   debounce?: number;
   /** The service to use. Default: `inject(ValidationService)`, so call this in the schema function of `form()`. */
@@ -99,8 +99,8 @@ export function validateWithMetadata<TValue>(path: SchemaPath<TValue>, options: 
   let previous: unknown;
   const ruleFilter = bothFilters(inGroup(options.group), ruleFilterOf(options));
   // Async validators, and sync ones with an async complete check (such as Breeze's, which may include async rules).
-  const isAsync = (v: ValidatorMetadata) => v.async || !!v.getValidator().validateAsync;
-  const asyncRuleFilter: RuleFilter = (v, p) => isAsync(v) && ruleFilter(v, p);
+  const isAsync = (v: ReadonlyMetadata<ValidatorMetadata>) => v.async || !!v.getValidator().validateAsync;
+  const asyncRuleFilter: RuleFilter = (rule) => isAsync(rule.validator) && ruleFilter(rule);
 
   const modelTypeOf = (model: unknown): string => {
     const modelType =

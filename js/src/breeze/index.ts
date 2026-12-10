@@ -31,6 +31,7 @@ import { ValidationError, getPath } from '../core/validation-error.js';
 import type {
   ModelTypeResolver,
   NotifyingEntityStore,
+  ReadonlyMetadata,
   RuleFilter,
   ValidationOptions,
   ValidationService,
@@ -330,7 +331,7 @@ export function installBreezeValidators(
   for (const entityType of entityTypes) {
     const modelType = entityType.shortName;
     const modelMetadata = service.validationMetadata.getModelMetadata(modelType);
-    const notBreeze = (v: ValidatorMetadata) => v.name !== 'breeze';
+    const notBreeze = (v: ReadonlyMetadata<ValidatorMetadata>) => v.name !== 'breeze';
     const userFilter = ruleFilterOf(options.validationOptions) ?? allRules;
 
     const run = (entity: Entity, ruleFilter: RuleFilter, async: boolean): Promise<ValidationError[]> | ValidationError[] => {
@@ -338,7 +339,7 @@ export function installBreezeValidators(
         store: entity.entityAspect.entityManager ? (type: string) => liveEntities(entity.entityAspect.entityManager!, type) : () => [],
         ...options.validationOptions,
         // The async Breeze validator runs only the async rules; the sync one already covers the others.
-        ruleFilter: (v, p) => notBreeze(v) && (!async || v.async) && userFilter(v, p) && ruleFilter(v, p),
+        ruleFilter: (rule) => notBreeze(rule.validator) && (!async || rule.validator.async) && userFilter(rule) && ruleFilter(rule),
       };
       const aspect = entity.entityAspect as { [RUNNING]?: boolean };
       aspect[RUNNING] = true;
@@ -372,7 +373,7 @@ export function installBreezeValidators(
       return validator;
     };
 
-    const modelLevel = (v: ValidatorMetadata, p?: unknown) => !p && notBreeze(v);
+    const modelLevel: RuleFilter = ({ validator, property }) => !property && notBreeze(validator);
     const hasModelRules = (async: boolean) => modelMetadata.validators.some((v) => v.async === async && notBreeze(v));
     if (hasModelRules(false)) {
       add(entityType.validators, makeValidator(prefix, modelLevel, false));
@@ -386,12 +387,12 @@ export function installBreezeValidators(
       if (!breezeProperty) {
         continue;
       }
-      const forProperty = (v: ValidatorMetadata, p?: { propertyName: string }) => p?.propertyName === property.propertyName;
+      const forProperty: RuleFilter = (rule) => rule.property?.propertyName === property.propertyName;
       if (property.validators.some((v) => !v.async)) {
-        add(breezeProperty.validators, makeValidator(prefix, forProperty as never, false));
+        add(breezeProperty.validators, makeValidator(prefix, forProperty, false));
       }
       if (includeAsync && property.validators.some((v) => v.async)) {
-        add(breezeProperty.validators, makeValidator(`${prefix}Async`, forProperty as never, true));
+        add(breezeProperty.validators, makeValidator(`${prefix}Async`, forProperty, true));
       }
     }
   }

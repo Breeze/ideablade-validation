@@ -418,7 +418,10 @@ function filterOf(rules: { group?: string; ruleFilter?: RuleFilter }): RuleFilte
  * these; Angular runs the sync ones through the sync validator.
  */
 function asyncRulesAbout(propertyName: string, ruleFilter: RuleFilter): RuleFilter {
-  return (v, p) => v.async && ruleFilter(v, p) && (p ? p.propertyName === propertyName : !!v.propertyNames?.includes(propertyName));
+  return (rule) => {
+    const { validator, property } = rule;
+    return validator.async && ruleFilter(rule) && (property ? property.propertyName === propertyName : !!validator.propertyNames?.includes(propertyName));
+  };
 }
 
 function errorsToMap(errors: readonly ValidationError[]): ValidationErrors | null {

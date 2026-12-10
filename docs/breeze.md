@@ -79,7 +79,7 @@ import { installBreezeValidators } from 'ideablade-validation/breeze';
 const uninstall = installBreezeValidators(manager.metadataStore, validationService, {
   // entityTypes: ['Customer', 'Order'],   // default: all entity types
   // includeAsync: true,                    // async rules run on save / validateEntityAsync (Breeze 3)
-  // validationOptions: { ruleFilter: (r) => r.group !== 'submit' },
+  // validationOptions: { ruleFilter: ({ validator }) => validator.group !== 'submit' },
 });
 ```
 

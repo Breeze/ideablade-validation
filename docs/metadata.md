@@ -134,8 +134,10 @@ A validator can be a bare name (`"email"`) or an object:
 Grouped validators run by default, in the service and in the form integrations. To select groups, pass a rule filter:
 
 ```ts
-service.validateModelSync(order, 'Order', { ruleFilter: (r) => !r.group || r.group === 'submit' });
+service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => !validator.group || validator.group === 'submit' });
 ```
+
+A rule filter also gets the property and the model type being validated; see [Rule filters](concepts.md#rule-filters).
 
 The form integrations also take a `group` (`validationGroup` on Angular's template-driven forms): only that group's validators run, not those without a group. To run both, pass the rule filter above instead: every form integration takes one (`validationRuleFilter` on template-driven forms).
 
