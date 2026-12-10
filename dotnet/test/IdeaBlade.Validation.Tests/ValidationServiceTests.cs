@@ -89,8 +89,9 @@ public class ValidationServiceTests
     }
 
     [Fact]
-    public void MarksTheRulesFromGlobalAlsoThroughExtends()
+    public void MarksTheRulesFromGlobalAlsoForAModelTypeThatExtendsAnother()
     {
+        // Internally a model type that extends another gets the global rules along with its parent's: check both keep their flag.
         var service = CreateService(ModelValidationMetadataMap.Parse("""
             {
               "global": {"rules": ["g", {"group": "submit", "rules": ["gSubmit"]}]},

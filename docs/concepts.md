@@ -130,7 +130,7 @@ A rule filter decides which rules run: pass `ruleFilter` in the options of any v
 | `validator` | The name of the validator that enforces the rule, such as `required` or `expression` |
 | `id`, `group`, `condition`, `context`, `async`, `propertyNames` | The rule's settings from the metadata |
 | `property` | The property, for a property rule. `undefined` for a model-level rule. |
-| `isGlobal` | True for a rule from `global` in the metadata, also when a model type gets it through `extends`. False for a model type's or property's own rules, and for rules inherited from a parent model type or another property. |
+| `isGlobal` | True for a rule from `global` in the metadata, which every model type runs. False for a model type's or property's own rules, and for those it inherits through `extends` or `from`. |
 | `model` | The model type being validated (`modelType`, `parent`, …) |
 
 ```ts

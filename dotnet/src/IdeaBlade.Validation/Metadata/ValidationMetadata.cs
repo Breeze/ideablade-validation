@@ -39,8 +39,8 @@ namespace IdeaBlade.Validation.Metadata
         /// <summary>The group the rule is in, if any.</summary>
         public string? Group { get; }
         /// <summary>
-        /// True for a rule from <c>global</c> in the metadata, which every model type runs (also through <c>extends</c>).
-        /// False for a model type's or property's own rules, and for those inherited from a parent model type or another property.
+        /// True for a rule from <c>global</c> in the metadata, which every model type runs. False for a model type's or
+        /// property's own rules, and for those it inherits through <c>extends</c> or <c>from</c>.
         /// </summary>
         public bool IsGlobal { get; }
         /// <summary>True when the rule uses an asynchronous validator.</summary>

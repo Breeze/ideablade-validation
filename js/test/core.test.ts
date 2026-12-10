@@ -259,7 +259,8 @@ describe('ValidationService (sync)', () => {
     expect(error.rule).toBeUndefined();
   });
 
-  it('marks the rules from global, also when inherited through extends', () => {
+  it('marks the rules from global, also for a model type that extends another, but not those it inherits', () => {
+    // Internally a model type that extends another gets the global rules along with its parent's: check both keep their flag.
     const service = createValidationService({
       metadata: {
         global: { rules: ['g', { group: 'submit', rules: ['gSubmit'] }] },

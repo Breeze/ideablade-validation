@@ -47,8 +47,8 @@ export class RuleInfo {
     readonly property?: PropertyMetadata,
     private readonly groupConfig?: RuleGroupConfig,
     /**
-     * True for a rule from `global` in the metadata, which every model type runs (also through `extends`). False for a
-     * model type's or property's own rules, and for those inherited from a parent model type or another property.
+     * True for a rule from `global` in the metadata, which every model type runs. False for a model type's or property's
+     * own rules, and for those it inherits through `extends` or `from`.
      */
     readonly isGlobal = false,
   ) {
