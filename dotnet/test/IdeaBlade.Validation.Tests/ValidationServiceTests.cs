@@ -89,6 +89,24 @@ public class ValidationServiceTests
     }
 
     [Fact]
+    public void MarksTheRulesFromGlobalAlsoThroughExtends()
+    {
+        var service = CreateService(ModelValidationMetadataMap.Parse("""
+            {
+              "global": {"rules": ["g", {"group": "submit", "rules": ["gSubmit"]}]},
+              "Parent": {"rules": ["p"], "properties": {"name": {"rules": ["n"]}}},
+              "Child": {"extends": "Parent", "rules": ["c"]}
+            }
+            """), new[] { "g", "gSubmit", "p", "n", "c" }.Select(n => ValidatorFactory.Sync(n, (_, _) => true)));
+        var child = service.ValidationMetadata.GetModelMetadata("Child");
+        Assert.Equal(new[] { ("g", true), ("gSubmit", true), ("p", false), ("c", false) }, child.Rules.Select(r => (r.Validator, r.IsGlobal)));
+        Assert.False(Assert.Single(child.GetProperty("name")!.Rules).IsGlobal);
+        var seen = new List<string>();
+        service.ValidateModel(new Dictionary<string, object?>(), "Child", new ValidationOptions { RuleFilter = r => { if (r.IsGlobal) seen.Add(r.Validator); return r.IsGlobal; } });
+        Assert.Equal(new[] { "g", "gSubmit" }, seen);
+    }
+
+    [Fact]
     public void FiltersByGroup()
     {
         var service = CreateService();

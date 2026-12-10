@@ -130,12 +130,14 @@ A rule filter decides which rules run: pass `ruleFilter` in the options of any v
 | `validator` | The name of the validator that enforces the rule, such as `required` or `expression` |
 | `id`, `group`, `condition`, `context`, `async`, `propertyNames` | The rule's settings from the metadata |
 | `property` | The property, for a property rule. `undefined` for a model-level rule. |
+| `isGlobal` | True for a rule from `global` in the metadata, also when a model type gets it through `extends`. False for a model type's or property's own rules, and for rules inherited from a parent model type or another property. |
 | `model` | The model type being validated (`modelType`, `parent`, …) |
 
 ```ts
 service.validateModelSync(order, 'Order', { ruleFilter: (rule) => !rule.group || rule.group === 'submit' });
 service.validateModelSync(order, 'Order', { ruleFilter: ({ validator }) => validator !== 'breeze' });
 service.validateEntityStoreOneTime(store, { ruleFilter: ({ model }) => model.modelType !== 'Draft' });
+service.validateModelSync(order, 'Order', { ruleFilter: ({ group, isGlobal }) => group === 'submit' || (isGlobal && !group) });
 ```
 
 Use `model` for rules shared between model types: global rules, and those a model inherits with `extends`, come from the same metadata entry for every model type that has them, so only `model` says which one they run for. It matters most where one filter covers many model types, such as entity store validation and `installBreezeValidators`.
