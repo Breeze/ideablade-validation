@@ -26,8 +26,8 @@ if (errors.HasErrors()) { /* errors[i].ErrorMessage, .PropertyNames, .Id */ }
 - Conditions and `expression` validators run in a sandboxed interpreter. It has no JavaScript engine and no `eval`, and it has a step budget and a regex timeout. Dates take durations: `model.dateOfBirth + 18y <= model.hireDate`.
 - Bring your own engine by implementing `IExpressionEvaluator`.
 
-Full documentation: [docs/dotnet.md](https://github.com/Breeze/ideablade-validation/blob/main/docs/dotnet.md)
-(in the repository at `../../docs/dotnet.md`). Why rules belong with the data rather than in forms, and how the
+Full documentation: [the .NET guide](https://breeze.github.io/ideablade-validation/dotnet) and the
+[API reference](https://breeze.github.io/ideablade-validation/api/dotnet/). Why rules belong with the data rather than in forms, and how the
 library compares with schema libraries such as Zod: [the repository README](https://github.com/Breeze/ideablade-validation#why-this-framework).
 
 The rules can be written through forms in [IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor),

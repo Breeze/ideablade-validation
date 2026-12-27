@@ -11,6 +11,7 @@
     <Description>Cross-platform rules engine for validation: rules in portable JSON metadata, validating live data on the server. The .NET counterpart of the ideablade-validation npm package, running the same metadata, validators and safe expression language as the client.</Description>
     <PackageTags>validation;metadata;rules;rules-engine;breeze;expressions</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://breeze.github.io/ideablade-validation/</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

@@ -103,6 +103,8 @@ var errors = validationService.ValidateModel(customer);
 
 ## Documentation
 
+The [documentation site](https://breeze.github.io/ideablade-validation/) has these guides, searchable, and the API reference for both packages.
+
 | Topic | |
 |---|---|
 | [Concepts](docs/concepts.md) | Architecture, context, groups, sync/async, and why RxJS |
@@ -113,6 +115,7 @@ var errors = validationService.ValidateModel(customer);
 | [Angular](docs/angular.md) · [React](docs/react.md) · [.NET](docs/dotnet.md) | Integrations |
 | [Integrating your data layer](docs/concepts.md#integrating-your-data-layer) · [Breeze](docs/breeze.md) | Connecting any persistence layer, and the ready-made Breeze integration |
 | [Metadata editor](https://github.com/Breeze/ideablade-validation-editor) | A desktop app for editing the metadata ([below](#metadata-editor)) |
+| API reference: [TypeScript](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/) · [.NET](https://breeze.github.io/ideablade-validation/api/dotnet/) | Every public type and member of the two packages |
 | [AI assistants](#ai-assistants) | These docs and code for Claude Code and other MCP clients, through [IdeaBlade docs](https://github.com/Breeze/ideablade-docs) |
 
 ## Metadata editor
@@ -133,7 +136,7 @@ This library is newer than what AI models were trained on, so an assistant asked
 js/        npm package: src/{core,validators,expressions,angular,react,breeze}, test/
 dotnet/    NuGet package: src/IdeaBlade.Validation, test/IdeaBlade.Validation.Tests
 spec/      shared JSON schema + expression conformance suite (run by both test suites)
-docs/      documentation
+docs/      documentation, published at https://breeze.github.io/ideablade-validation/ (see DOCS.md)
 ```
 
 ## Development
