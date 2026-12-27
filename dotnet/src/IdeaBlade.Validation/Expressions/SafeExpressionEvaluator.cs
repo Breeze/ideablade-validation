@@ -80,8 +80,13 @@ namespace IdeaBlade.Validation.Expressions
         private readonly int _maxCallDepth;
         private readonly int _cacheSize;
 
+        /// <summary>Creates an evaluator with the default options.</summary>
         public SafeExpressionEvaluator() : this(new SafeExpressionEvaluatorOptions()) { }
 
+        /// <summary>
+        /// Creates an evaluator. Throws when the options allow a method that gives access to more than data, such as
+        /// <c>constructor</c>.
+        /// </summary>
         public SafeExpressionEvaluator(SafeExpressionEvaluatorOptions options)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));

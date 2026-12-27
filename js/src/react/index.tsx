@@ -34,9 +34,20 @@ import { type CreateValidationServiceOptions, createValidationService } from '..
 
 const ValidationServiceContext = createContext<ValidationService | null>(null);
 
+/** The props of {@link ValidationProvider}: an existing service, or the options to create one with. */
 export type ValidationProviderProps =
-  | { service: ValidationService; children?: ReactNode }
-  | ({ service?: undefined; children?: ReactNode } & CreateValidationServiceOptions);
+  | {
+      /** The service to provide. */
+      service: ValidationService;
+      /** The components that use it. */
+      children?: ReactNode;
+    }
+  | ({
+      /** Leave it out to create a service from the other props. */
+      service?: undefined;
+      /** The components that use the created service. */
+      children?: ReactNode;
+    } & CreateValidationServiceOptions);
 
 /**
  * Makes a {@link ValidationService} available to the hooks. Pass an existing `service`, or the options for
@@ -139,6 +150,7 @@ function useVisibilityVersion(visibility: ErrorVisibility | null): number {
   return useSyncExternalStore(subscribe, () => visibility?.version ?? 0);
 }
 
+/** The options of {@link useValidation}. */
 export interface UseValidationOptions extends ValidationOptions {
   /** Rule group; only the rules of that group run. Default: all rules. `ruleFilter` narrows them further. */
   group?: string;
@@ -158,9 +170,11 @@ export interface UseValidationOptions extends ValidationOptions {
   visibility?: ErrorVisibility | null;
 }
 
+/** The result of {@link useValidation}. */
 export interface UseValidationResult {
   /** All current errors (sync, plus async once they arrive). */
   errors: ValidationError[];
+  /** True when there are no errors and no async validators are still running. */
   isValid: boolean;
   /** True while async validators are running. */
   pending: boolean;
@@ -280,11 +294,13 @@ function withGroup(options: UseValidationOptions): UseValidationOptions {
 
 const ValidationFormContext = createContext<UseValidationResult | null>(null);
 
+/** The props of {@link ValidationForm}. */
 export interface ValidationFormProps extends UseValidationOptions {
   /** The model the form edits. */
   model: unknown;
   /** The model type; without it, the model type resolvers name it (such as `breezeModelType`). */
   modelType?: string;
+  /** The fields of the form. */
   children?: ReactNode;
 }
 
@@ -304,6 +320,7 @@ export function ValidationForm({ model, modelType, children, ...options }: Valid
   return <ValidationFormContext.Provider value={validation}>{children}</ValidationFormContext.Provider>;
 }
 
+/** The result of {@link useFieldValidation}. */
 export interface FieldValidation {
   /**
    * The errors about the property to show. With an {@link ErrorVisibility}, without those it hides; without one, all of

@@ -17,7 +17,7 @@ export default {
     'js/src/breeze/index.ts',
   ],
   tsconfig: 'js/tsconfig.json',
-  plugin: ['typedoc-plugin-markdown', 'typedoc-vitepress-theme'],
+  plugin: ['typedoc-plugin-markdown', 'typedoc-vitepress-theme', './scripts/typedoc-require-docs.mjs'],
   out: 'docs/api/js',
   // Sidebar links are computed relative to this: /api/js/..., which is what the site serves.
   docsRoot: './docs',

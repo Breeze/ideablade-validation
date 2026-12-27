@@ -5,8 +5,6 @@
     <RootNamespace>IdeaBlade.Validation</RootNamespace>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <!-- Public members are documented where it matters; don't fail the build for every trivial member. -->
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <PackageId>IdeaBlade.Validation</PackageId>
     <Version>0.4.1</Version>

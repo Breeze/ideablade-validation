@@ -6,17 +6,22 @@
 /** y years, M months, w weeks, d days, h hours, m minutes, s seconds. */
 export type DurationUnit = 'y' | 'M' | 'w' | 'd' | 'h' | 'm' | 's';
 
+/** All duration units, from years to seconds. */
 export const DURATION_UNITS: readonly DurationUnit[] = ['y', 'M', 'w', 'd', 'h', 'm', 's'];
 
 /** The value of a duration literal such as `18y`. Only a date can be added to or subtracted from it. */
 export class Duration {
+  /** Creates a duration of `amount` units. It can't be changed afterwards. */
   constructor(
+    /** How many units. */
     readonly amount: number,
+    /** The unit. */
     readonly unit: DurationUnit,
   ) {
     Object.freeze(this);
   }
 
+  /** The duration as a literal of the expression language, such as `18y`. */
   toString(): string {
     return `${this.amount}${this.unit}`;
   }

@@ -24,9 +24,11 @@ export type ExpressionScope = Readonly<Record<string, unknown>>;
  * (e.g. a JSONLogic or CEL evaluator).
  */
 export interface ExpressionEvaluator {
+  /** Evaluates an expression with the variables of `scope` and returns its value. Throws when it can't. */
   evaluate(expression: string, scope: ExpressionScope): unknown;
 }
 
+/** Options of the {@link SafeExpressionEvaluator}: what expressions may call, and the limits they run under. */
 export interface SafeExpressionEvaluatorOptions {
   /**
    * Additional trusted functions/values available to every expression as global identifiers.
@@ -48,8 +50,14 @@ export interface SafeExpressionEvaluatorOptions {
 
 /** A parsed expression that can be evaluated repeatedly against different scopes. */
 export interface CompiledExpression {
+  /** The expression as it was written. */
   readonly source: string;
+  /** The parsed expression. */
   readonly ast: ExpressionNode;
+  /**
+   * Evaluates the expression with the variables of `scope` and returns its value. Throws an {@link
+   * ExpressionEvaluationError} when that fails.
+   */
   evaluate(scope: ExpressionScope): unknown;
 }
 
@@ -417,6 +425,10 @@ export class SafeExpressionEvaluator implements ExpressionEvaluator {
   private readonly maxCallDepth: number;
   private readonly cacheSize: number;
 
+  /**
+   * Creates an evaluator. Throws when `allowedMethods` names one that gives access to more than data, such as
+   * `constructor`.
+   */
   constructor(options: SafeExpressionEvaluatorOptions = {}) {
     this.globals = new Environment({ ...DEFAULT_GLOBALS, ...(options.globals ?? {}) });
     this.allowedMethods = new Set(options.allowedMethods ?? []);
@@ -452,13 +464,27 @@ export class SafeExpressionEvaluator implements ExpressionEvaluator {
     };
   }
 
+  /**
+   * Evaluates an expression with the variables of `scope`, parsing it only the first time. Throws an {@link
+   * ExpressionSyntaxError} or an {@link ExpressionEvaluationError}.
+   */
   evaluate(expression: string, scope: ExpressionScope): unknown {
     return this.compile(expression).evaluate(scope);
   }
 }
 
 /** Result of {@link checkExpression}. */
-export type ExpressionCheckResult = { valid: true } | { valid: false; error: ExpressionSyntaxError };
+export type ExpressionCheckResult =
+  | {
+      /** The expression can be parsed. */
+      valid: true;
+    }
+  | {
+      /** The expression can't be parsed. */
+      valid: false;
+      /** What is wrong with it, and where. */
+      error: ExpressionSyntaxError;
+    };
 
 /**
  * Checks whether an expression is syntactically valid for the safe evaluator, without evaluating it.

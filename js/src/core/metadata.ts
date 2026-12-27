@@ -19,6 +19,7 @@ import { type Validator, type ValidatorFactory, errorKey } from './validator.js'
 
 /** Thrown for metadata that cannot be honoured (unknown validator, failing condition, ...). */
 export class ValidationConfigurationError extends Error {
+  /** The error's name, `ValidationConfigurationError`. */
   override readonly name = 'ValidationConfigurationError';
 }
 
@@ -36,9 +37,11 @@ const identityResolver: ConditionContextResolver = (context) => context;
  * runs for.
  */
 export class RuleInfo {
+  /** The rule as the metadata has it. A rule given as just a validator name is `{ validator: name }`. */
   readonly config: RuleConfig;
   private readonly instances = new Map<boolean, Validator>();
 
+  /** Created by the framework, from the metadata. */
   constructor(
     config: RuleConfigLike,
     /** The model type being validated. */
@@ -67,22 +70,27 @@ export class RuleInfo {
     return this.config.validator;
   }
 
+  /** The rule's stable identifier, if it has one. */
   get id(): string | undefined {
     return this.config.id;
   }
 
+  /** The validator's settings, and the message template. */
   get context(): Partial<ValidationContextBase> | undefined {
     return this.config.context;
   }
 
+  /** True when the rule uses an asynchronous validator. */
   get async(): boolean {
     return !!this.config.async;
   }
 
+  /** The group the rule is in; undefined for an ungrouped rule. */
   get group(): string | undefined {
     return this.groupConfig?.group;
   }
 
+  /** The expression that decides whether the rule applies; undefined when it always does. */
   get condition(): string | undefined {
     return this.config.condition;
   }
@@ -158,6 +166,7 @@ export class GlobalMetadata {
   /** The global rules from all metadata maps. */
   readonly ruleConfigs: readonly RuleOrGroupConfig[];
 
+  /** Created by the framework, from the `global` section of each metadata map. */
   constructor(configs: GlobalMetadataConfig[]) {
     this.ruleConfigs = configs.flatMap((c) => c.rules ?? []);
   }
@@ -165,7 +174,9 @@ export class GlobalMetadata {
 
 /** A property another property inherits its rules from (`"from": "Customer.email"`). */
 export interface PropertyReference {
+  /** The model type that has the property. */
   readonly modelType: string;
+  /** The property's name. */
   readonly propertyName: string;
 }
 
@@ -176,7 +187,9 @@ export class PropertyMetadata {
   private resolving = false;
   private readonly owner: ValidationMetadata;
 
+  /** Created by the framework, from the metadata. */
   constructor(
+    /** The property's name. */
     readonly propertyName: string,
     /** This property's own configs (merged from all metadata maps and `extends`), without the inherited `from` rules. */
     readonly configs: readonly PropertyValidationConfig[],
@@ -228,6 +241,7 @@ export class PropertyMetadata {
     }
   }
 
+  /** The name messages use for the property; undefined when neither the metadata nor a rule source sets one. */
   get displayName(): string | undefined {
     return lastDefined(this.resolvedConfigs.map((c) => c.displayName));
   }
@@ -271,20 +285,27 @@ export class ModelMetadata {
   private _ruleEntries?: RuleEntry[];
   private _properties?: PropertyMetadata[];
 
+  /** Created by the framework. Get one from {@link ValidationMetadata.getModelMetadata}. */
   constructor(
+    /** The metadata this model type is part of. */
     readonly owner: ValidationMetadata,
+    /** The name of the model type. */
     readonly modelType: string,
+    /** The model type's own configs, one from each metadata map that defines it. */
     readonly configs: readonly ModelValidationConfig[],
   ) {}
 
+  /** The model type this one inherits from (`extends`), if any. */
   get extends(): string | undefined {
     return lastDefined(this.configs.map((c) => c.extends));
   }
 
+  /** The model's condition: its own, or else the parent's. */
   get condition(): string | undefined {
     return lastDefined(this.configs.map((c) => c.condition)) ?? this.parent?.condition;
   }
 
+  /** The metadata of the model type this one inherits from, if any. */
   get parent(): ModelMetadata | undefined {
     const parentType = this.extends;
     if (!parentType) {
@@ -329,6 +350,7 @@ export class ModelMetadata {
     return (this._properties = [...byName].map(([name, configs]) => new PropertyMetadata(name, configs, this)));
   }
 
+  /** The metadata of one property, inherited ones included; undefined when it has none. */
   getProperty(propertyName: string): PropertyMetadata | undefined {
     return this.properties.find((p) => p.propertyName === propertyName);
   }
@@ -372,6 +394,7 @@ export class ModelMetadata {
     this.keysChecked = true;
   }
 
+  /** The properties that have at least one asynchronous rule. */
   getAsyncProperties(): PropertyMetadata[] {
     return this.properties.filter((p) => p.rules.some((r) => r.async));
   }
@@ -434,6 +457,7 @@ export interface RuleSource {
   getPropertyRules(modelType: string, propertyName: string): PropertyValidationConfig | undefined;
 }
 
+/** Options of {@link ValidationMetadata}: the rules, and what is needed to run them. */
 export interface ValidationMetadataOptions {
   /** Validation metadata (JSON) — one map or several to be merged. */
   metadata?: ModelValidationMetadataLike;
@@ -452,8 +476,11 @@ export interface ValidationMetadataOptions {
  * (rules and properties are concatenated, scalar settings such as `displayName` use the last value).
  */
 export class ValidationMetadata {
+  /** The registered validator factories, including those of the rule sources. */
   readonly validatorFactories: readonly ValidatorFactory[];
+  /** Evaluates the conditions and expressions. */
   readonly expressionEvaluator: ExpressionEvaluator;
+  /** The sources of property rules outside the metadata. */
   readonly ruleSources: readonly RuleSource[];
 
   private maps: ModelValidationMetadataMap[] = [];
@@ -461,6 +488,7 @@ export class ValidationMetadata {
   private _global?: GlobalMetadata;
   private readonly metadataChanged = new Subject<ValidationMetadata>();
 
+  /** Parses the metadata. Throws a {@link ValidationConfigurationError} for a factory without a name or a function. */
   constructor(options: ValidationMetadataOptions = {}) {
     this.ruleSources = [...(options.ruleSources ?? [])];
     // The rule sources' factories; the same factory object registered twice counts once.
@@ -482,6 +510,7 @@ export class ValidationMetadata {
     return this.metadataChanged.asObservable();
   }
 
+  /** The rules that apply to every model type. */
   get globalMetadata(): GlobalMetadata {
     return (this._global ??= new GlobalMetadata(this.maps.map((m) => m.global ?? {})));
   }

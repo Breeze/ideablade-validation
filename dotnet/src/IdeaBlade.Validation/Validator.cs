@@ -9,6 +9,7 @@ namespace IdeaBlade.Validation
     /// <summary>Base class with key/context helpers shared by all validators.</summary>
     public abstract class ValidatorBase
     {
+        /// <summary>Called by the subclasses.</summary>
         protected ValidatorBase(string name, string? group, ValidationContextBase? context)
         {
             Name = name;
@@ -16,9 +17,13 @@ namespace IdeaBlade.Validation
             Context = context ?? new ValidationContextBase();
         }
 
+        /// <summary>The name the validator is registered under, which metadata refers to.</summary>
         public string Name { get; }
+        /// <summary>The group of the rule; null for an ungrouped rule.</summary>
         public string? Group { get; }
+        /// <summary>The validator's settings and message template, from the rule's <c>context</c>.</summary>
         public ValidationContextBase Context { get; }
+        /// <summary>True for an <see cref="AsyncValidator"/>.</summary>
         public abstract bool IsAsync { get; }
 
         /// <summary>Set by the framework to the rule the validator was created for.</summary>
@@ -44,6 +49,9 @@ namespace IdeaBlade.Validation
             return key;
         }
 
+        /// <summary>
+        /// Combines the validator's own context with that of the validation, which wins, and adds the value.
+        /// </summary>
         protected ValidatorFunctionContext GetValidatorFunctionContext(object? value, ValidationContext? context)
         {
             var ctx = new ValidatorFunctionContext(Context);
@@ -61,6 +69,9 @@ namespace IdeaBlade.Validation
             return ctx;
         }
 
+        /// <summary>
+        /// Creates the error for a failed check. An exception that caused it is added to the error's context.
+        /// </summary>
         protected ValidationError CreateError(ValidatorFunctionContext ctx, Exception? exception = null)
         {
             if (exception != null) ctx["exception"] = exception;
@@ -79,8 +90,10 @@ namespace IdeaBlade.Validation
     /// <summary>A synchronous validator. An exception thrown by <see cref="ValidateCore"/> counts as a failure.</summary>
     public abstract class Validator : ValidatorBase
     {
+        /// <summary>Called by the subclasses.</summary>
         protected Validator(string name, string? group, ValidationContextBase? context) : base(name, group, context) { }
 
+        /// <summary>Always false.</summary>
         public sealed override bool IsAsync => false;
 
         /// <summary>
@@ -108,8 +121,10 @@ namespace IdeaBlade.Validation
     /// <summary>An asynchronous validator. Exceptions (other than cancellation) count as failures.</summary>
     public abstract class AsyncValidator : ValidatorBase
     {
+        /// <summary>Called by the subclasses.</summary>
         protected AsyncValidator(string name, string? group, ValidationContextBase? context) : base(name, group, context) { }
 
+        /// <summary>Always true.</summary>
         public sealed override bool IsAsync => true;
 
         /// <summary>
@@ -143,6 +158,7 @@ namespace IdeaBlade.Validation
     /// <summary>A named validator factory. Validators are referenced by name from the metadata.</summary>
     public sealed class ValidatorFactory
     {
+        /// <summary>Creates a factory for the validator that metadata refers to by <paramref name="name"/>.</summary>
         public ValidatorFactory(string name, ValidatorFactoryFunction fn)
         {
             if (string.IsNullOrEmpty(name)) throw new ArgumentException("Validator factory needs a name", nameof(name));
@@ -150,7 +166,9 @@ namespace IdeaBlade.Validation
             Fn = fn ?? throw new ArgumentNullException(nameof(fn));
         }
 
+        /// <summary>The name metadata refers to.</summary>
         public string Name { get; }
+        /// <summary>Creates the validator for one rule, from the rule's group and context.</summary>
         public ValidatorFactoryFunction Fn { get; }
 
         /// <summary>Defines a synchronous validator from a predicate (true = valid).</summary>
@@ -192,25 +210,30 @@ namespace IdeaBlade.Validation
     /// <summary>Supplies additional context values for a model before it is validated (current user, services, ...).</summary>
     public interface IValidatorContextProvider
     {
+        /// <summary>Returns the values to add to the context for this model, or null.</summary>
         IDictionary<string, object?>? GetContext(object model, string modelType);
     }
 
     /// <summary>A source of entities to validate together (e.g. a save bundle).</summary>
     public interface IValidationEntityStore
     {
+        /// <summary>The entities to validate.</summary>
         IReadOnlyList<object> Entities { get; }
     }
 
     /// <summary>Optional fast lookup of entities by model type, used for the <c>store(entityType)</c> expression function.</summary>
     public interface IValidationEntityTypeLookup
     {
+        /// <summary>Returns the entities of a model type.</summary>
         IEnumerable<object> GetEntities(string entityType);
     }
 
     /// <summary>A simple list-backed <see cref="IValidationEntityStore"/>.</summary>
     public sealed class ValidationEntityStore : IValidationEntityStore
     {
+        /// <summary>Creates a store with a copy of the given list.</summary>
         public ValidationEntityStore(IEnumerable<object> entities) { Entities = new List<object>(entities); }
+        /// <summary>The entities to validate.</summary>
         public IReadOnlyList<object> Entities { get; }
     }
 }

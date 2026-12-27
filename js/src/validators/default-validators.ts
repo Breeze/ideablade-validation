@@ -17,8 +17,10 @@ function isEmpty(value: unknown): boolean {
  * With `context.allowEmptyString: true` any string passes, '' included (null and undefined still fail).
  */
 export class RequiredValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% is required';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx, name = 'required') {
     super(
       name,
@@ -36,6 +38,7 @@ export class RequiredValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `required` in the metadata does. */
   static create(group?: string, context?: Ctx): RequiredValidator {
     return new RequiredValidator(group, context);
   }
@@ -43,8 +46,10 @@ export class RequiredValidator extends SyncValidator {
 
 /** `minLength` — strings (or arrays) must have at least `context.minLength` characters (items). Empty values pass. */
 export class MinLengthValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% must be at least %minLength% characters';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'minLength',
@@ -59,6 +64,7 @@ export class MinLengthValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `minLength` in the metadata does. */
   static create(group?: string, context?: Ctx): MinLengthValidator {
     return new MinLengthValidator(group, context);
   }
@@ -66,8 +72,10 @@ export class MinLengthValidator extends SyncValidator {
 
 /** `maxLength` — strings (or arrays) must have at most `context.maxLength` characters (items). Empty values pass. */
 export class MaxLengthValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% must be at most %maxLength% characters';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'maxLength',
@@ -82,6 +90,7 @@ export class MaxLengthValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `maxLength` in the metadata does. */
   static create(group?: string, context?: Ctx): MaxLengthValidator {
     return new MaxLengthValidator(group, context);
   }
@@ -105,8 +114,13 @@ export function toRegExp(expression: unknown, flags?: string): RegExp {
  * non-string values are converted with `String()`.
  */
 export class RegExpValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = "%displayName% '%value%' does not match the required format";
 
+  /**
+   * `name` is the name the validator is registered under. `context.expression` is the pattern, and
+   * `context.messageTemplate` replaces the default message.
+   */
   constructor(name: string, group?: string, context?: Ctx) {
     const regex = context?.expression !== undefined ? toRegExp(context.expression, context.flags) : undefined;
     super(
@@ -124,6 +138,7 @@ export class RegExpValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator under the given name. */
   static create(name: string, group?: string, context?: Ctx): RegExpValidator {
     return new RegExpValidator(name, group, context);
   }
@@ -137,27 +152,39 @@ function regExpFactory(name: string, expression: RegExp, messageTemplate: string
   };
 }
 
+/**
+ * A pattern for e-mail addresses. It only checks the form: something before the `@`, and a domain with a dot after it.
+ */
 // eslint-disable-next-line no-control-regex
 export const EMAIL_PATTERN = /^[a-z0-9.!#$%&'*+/=?^_`{|}~ -￯-]+@[a-z0-9 -￯](?:[a-z0-9 -￯-]{0,61}[a-z0-9 -￯])?(?:\.[a-z0-9 -￯](?:[a-z0-9 -￯-]{0,61}[a-z0-9 -￯])?)+$/i;
+/** A US ZIP code, `12345` or `12345-6789`. */
 export const US_ZIP_PATTERN = /^\d{5}(-\d{4})?$/;
 /** 10-digit US phone number; punctuation and spaces allowed. */
 export const US_PHONE_PATTERN = /^\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$/;
+/** An amount: an optional sign and `$`, thousands separators, and up to two decimals. */
 export const CURRENCY_PATTERN = /^[+-]?\$?[0-9]{1,3}(?:,?[0-9]{3})*(?:\.[0-9]{1,2})?$/;
 /** US Social Security number, with or without dashes. */
 export const SSN_PATTERN = /^(\d{3}-\d{2}-\d{4}|\d{9})$/;
 /** US Federal Employer Identification Number, `##-#######`. */
 export const FEIN_PATTERN = /^\d{2}-\d{7}$/;
 
+/** `email` - the value must look like an e-mail address ({@link EMAIL_PATTERN}). */
 export const makeEmailValidator = regExpFactory('email', EMAIL_PATTERN, '%displayName% is not a valid email address').fn;
+/** `zipCode` - the value must be a US ZIP code ({@link US_ZIP_PATTERN}). */
 export const makeZipCodeValidator = regExpFactory('zipCode', US_ZIP_PATTERN, '%displayName% is not a valid U.S. zip code').fn;
+/** `phone` - the value must be a 10-digit US phone number ({@link US_PHONE_PATTERN}). */
 export const makePhoneValidator = regExpFactory('phone', US_PHONE_PATTERN, '%displayName% must be a 10-digit phone number').fn;
+/** `social` - the value must be a US Social Security number ({@link SSN_PATTERN}). */
 export const makeSocialSecurityNumberValidator = regExpFactory('social', SSN_PATTERN, '%displayName% must be a valid Social Security number').fn;
+/** `fein` - the value must be a US employer identification number ({@link FEIN_PATTERN}). */
 export const makeFeinValidator = regExpFactory('fein', FEIN_PATTERN, "%displayName% must have the format '##-#######'").fn;
 
 /** `currency` — numbers pass; strings must look like an amount (`1,234.56`, `-12`, `$5.00`). */
 export class CurrencyValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% must be a valid currency amount';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'currency',
@@ -175,6 +202,7 @@ export class CurrencyValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `currency` in the metadata does. */
   static create(group?: string, context?: Ctx): CurrencyValidator {
     return new CurrencyValidator(group, context);
   }
@@ -185,6 +213,7 @@ export class CurrencyValidator extends SyncValidator {
  * Context: `allowDecimals` (default false), `allowLeadingZeros` (default false), `allowNegative` (default false).
  */
 export class NumericValidator extends SyncValidator {
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx, name = 'numeric') {
     const allowDecimals = !!context?.allowDecimals;
     const allowLeadingZeros = !!context?.allowLeadingZeros;
@@ -213,6 +242,7 @@ export class NumericValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `numeric` in the metadata does. */
   static create(group?: string, context?: Ctx): NumericValidator {
     return new NumericValidator(group, context);
   }
@@ -229,10 +259,17 @@ export const makeIntegerValidator = (group?: string, context?: Ctx) =>
  * Messages can use %minValue%, %maxValue% and the formatted %minValueText%, %maxValueText%.
  */
 export class RangeValidator extends SyncValidator {
+  /** The default message when both bounds are set. */
   static readonly messageTemplate = '%displayName% must be between %minValueText% and %maxValueText%';
+  /** The default message when only `minValue` is set. */
   static readonly minMessageTemplate = '%displayName% must be at least %minValueText%';
+  /** The default message when only `maxValue` is set. */
   static readonly maxMessageTemplate = '%displayName% must be at most %maxValueText%';
 
+  /**
+   * `name` is the name the validator is registered under. `context.messageTemplate` replaces the default message, which
+   * depends on the bounds that are set.
+   */
   constructor(name = 'range', group?: string, context?: Ctx) {
     const template =
       context?.minValue == null && context?.maxValue != null
@@ -265,6 +302,7 @@ export class RangeValidator extends SyncValidator {
     return (lo === undefined || v >= lo) && (hi === undefined || v <= hi);
   }
 
+  /** Creates the validator, as `range` in the metadata does. */
   static create(group?: string, context?: Ctx): RangeValidator {
     return new RangeValidator('range', group, context);
   }
@@ -272,8 +310,10 @@ export class RangeValidator extends SyncValidator {
 
 /** `date` — the value must be a valid Date (or a parseable date string when `context.allowString` is true). */
 export class DateValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% must be a valid date';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'date',
@@ -291,6 +331,7 @@ export class DateValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `date` in the metadata does. */
   static create(group?: string, context?: Ctx): DateValidator {
     return new DateValidator(group, context);
   }
@@ -301,8 +342,10 @@ export class DateValidator extends SyncValidator {
  * Operators: `==`, `!=`, `<`, `<=`, `>`, `>=`. Dates are compared by time. Empty values pass.
  */
 export class CompareValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% is invalid';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'compare',
@@ -337,6 +380,7 @@ export class CompareValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `compare` in the metadata does. */
   static create(group?: string, context?: Ctx): CompareValidator {
     return new CompareValidator(group, context);
   }
@@ -355,8 +399,10 @@ function matchesEntry(entry: unknown, value: unknown): boolean {
 
 /** `invalidValues` — the value must not equal any of `context.values` (entries of the form `/regex/flags` are patterns). */
 export class InvalidValuesValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = "'%value%' is not a valid value for %displayName%";
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'invalidValues',
@@ -366,6 +412,7 @@ export class InvalidValuesValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `invalidValues` in the metadata does. */
   static create(group?: string, context?: Ctx): InvalidValuesValidator {
     return new InvalidValuesValidator(group, context);
   }
@@ -373,8 +420,10 @@ export class InvalidValuesValidator extends SyncValidator {
 
 /** `validValues` — the value must equal one of `context.values` (entries of the form `/regex/flags` are patterns). */
 export class ValidValuesValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = "'%value%' is not a valid value for %displayName%";
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'validValues',
@@ -384,6 +433,7 @@ export class ValidValuesValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `validValues` in the metadata does. */
   static create(group?: string, context?: Ctx): ValidValuesValidator {
     return new ValidValuesValidator(group, context);
   }
@@ -396,8 +446,10 @@ export class ValidValuesValidator extends SyncValidator {
  * `context.skipEmpty` is true (model-level expressions receive the model as value).
  */
 export class ExpressionValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% is invalid';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'expression',
@@ -423,6 +475,7 @@ export class ExpressionValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `expression` in the metadata does. */
   static create(group?: string, context?: Ctx): ExpressionValidator {
     return new ExpressionValidator(group, context);
   }
@@ -434,8 +487,10 @@ export class ExpressionValidator extends SyncValidator {
  * Context: `ignoreCase` (default false).
  */
 export class UniqueValidator extends SyncValidator {
+  /** The default message. */
   static readonly messageTemplate = '%displayName% must be unique';
 
+  /** `context` has the rule's settings, listed above. Its `messageTemplate` replaces the default message. */
   constructor(group?: string, context?: Ctx) {
     super(
       'unique',
@@ -458,6 +513,7 @@ export class UniqueValidator extends SyncValidator {
     );
   }
 
+  /** Creates the validator, as `unique` in the metadata does. */
   static create(group?: string, context?: Ctx): UniqueValidator {
     return new UniqueValidator(group, context);
   }

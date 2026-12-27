@@ -3,6 +3,7 @@ import { type Observable, Subject, type Subscription } from 'rxjs';
 import type { ValidationError } from './validation-error.js';
 import type { EntitiesValidationResult } from './validation-service.js';
 
+/** Options of {@link ErrorVisibility}. */
 export interface ErrorVisibilityOptions {
   /**
    * Whether a model is new, so the errors it starts with are hidden until the user gets to them. Default: every model
@@ -52,6 +53,7 @@ export class ErrorVisibility {
   /** Emits after every change that can change what {@link isShown} answers. */
   readonly changes$: Observable<void> = this.changes.asObservable();
 
+  /** Creates one, usually for one screen. Without options, every model counts as new. */
   constructor(options: ErrorVisibilityOptions = {}) {
     this.isNew = options.isNew ?? (() => true);
   }

@@ -17,6 +17,7 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>Configures one rule: the validator that enforces it, the validator's settings and message, and when it applies.</summary>
     public sealed class RuleConfig : RuleOrGroupConfig
     {
+        /// <summary>Creates a rule for the named validator.</summary>
         public RuleConfig(string validator) { Validator = validator; }
 
         /// <summary>Name of the registered validator that enforces the rule.</summary>
@@ -42,16 +43,20 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>A named group of rules.</summary>
     public sealed class RuleGroupConfig : RuleOrGroupConfig
     {
+        /// <summary>Creates a group with the given rules.</summary>
         public RuleGroupConfig(string group, IEnumerable<RuleConfig> rules)
         {
             Group = group;
             Rules = rules.ToList();
         }
 
+        /// <summary>The name of the group.</summary>
         public string Group { get; }
+        /// <summary>The rules in the group.</summary>
         public IList<RuleConfig> Rules { get; }
     }
 
+    /// <summary>The rules and settings of one property.</summary>
     public sealed class PropertyValidationConfig
     {
         /// <summary>
@@ -60,6 +65,7 @@ namespace IdeaBlade.Validation.Metadata
         /// from the registered <see cref="IValidationRuleSource"/>s; its own settings are added on top.
         /// </summary>
         public string? From { get; set; }
+        /// <summary>The name messages use for the property. Default: the property's name in the model.</summary>
         public string? DisplayName { get; set; }
         /// <summary>Shorthand for a rule with the <c>required</c> validator.</summary>
         public bool? Required { get; set; }
@@ -67,20 +73,24 @@ namespace IdeaBlade.Validation.Metadata
         public int? MinLength { get; set; }
         /// <summary>Shorthand for a rule with the <c>maxLength</c> validator.</summary>
         public int? MaxLength { get; set; }
+        /// <summary>The property's rules, in addition to the shorthands.</summary>
         public IList<RuleOrGroupConfig> Rules { get; set; } = new List<RuleOrGroupConfig>();
     }
 
+    /// <summary>The rules of one model type: about the model as a whole, and per property.</summary>
     public sealed class ModelValidationConfig
     {
         /// <summary>Name of another model type whose rules and properties are inherited.</summary>
         public string? Extends { get; set; }
         /// <summary>Model-level rules; their validators receive the whole model as value.</summary>
         public IList<RuleOrGroupConfig> Rules { get; set; } = new List<RuleOrGroupConfig>();
+        /// <summary>The rules and settings per property, by metadata name.</summary>
         public IDictionary<string, PropertyValidationConfig> Properties { get; set; } = new Dictionary<string, PropertyValidationConfig>(StringComparer.Ordinal);
         /// <summary>Expression; models for which it is falsy are skipped when validating an entity store.</summary>
         public string? Condition { get; set; }
     }
 
+    /// <summary>The <c>global</c> section of the metadata.</summary>
     public sealed class GlobalMetadataConfig
     {
         /// <summary>Rules applied to every model type.</summary>
@@ -102,7 +112,9 @@ namespace IdeaBlade.Validation.Metadata
             "'validators' is now 'rules' (IdeaBlade Validation 0.4.0); in a rule, 'name' is now 'validator'. " +
             "Open the metadata in IdeaBlade Validation Editor to migrate it.";
 
+        /// <summary>Rules that apply to every model type.</summary>
         public GlobalMetadataConfig? Global { get; set; }
+        /// <summary>The rules per model type.</summary>
         public IDictionary<string, ModelValidationConfig> Models { get; } = new Dictionary<string, ModelValidationConfig>(StringComparer.Ordinal);
 
         /// <summary>Parses metadata JSON.</summary>
@@ -132,8 +144,10 @@ namespace IdeaBlade.Validation.Metadata
             }
         }
 
+        /// <summary>Reads metadata from a JSON node.</summary>
         public static ModelValidationMetadataMap FromJson(JsonNode node) => Parse(node.ToJsonString());
 
+        /// <summary>Reads metadata from a JSON element.</summary>
         public static ModelValidationMetadataMap FromJson(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object) throw new ValidationConfigurationException("Validation metadata must be a JSON object");
@@ -250,6 +264,7 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>Thrown for metadata that cannot be honoured (unknown validator, failing condition, the format before 0.4.0, ...).</summary>
     public class ValidationConfigurationException : Exception
     {
+        /// <summary>Creates the exception.</summary>
         public ValidationConfigurationException(string message, Exception? inner = null) : base(message, inner) { }
     }
 }

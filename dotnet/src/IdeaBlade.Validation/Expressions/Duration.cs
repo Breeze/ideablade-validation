@@ -12,6 +12,10 @@ namespace IdeaBlade.Validation.Expressions
         /// <summary>The units: y years, M months, w weeks, d days, h hours, m minutes, s seconds.</summary>
         public const string Units = "yMwdhms";
 
+        /// <summary>
+        /// Creates a duration. Throws an <see cref="ArgumentException"/> when <paramref name="unit"/> isn't one of the
+        /// <see cref="Units"/>.
+        /// </summary>
         public Duration(double amount, string unit)
         {
             if (unit.Length != 1 || Units.IndexOf(unit[0]) < 0) throw new ArgumentException($"Unknown duration unit '{unit}'", nameof(unit));
@@ -19,9 +23,12 @@ namespace IdeaBlade.Validation.Expressions
             Unit = unit;
         }
 
+        /// <summary>How many units.</summary>
         public double Amount { get; }
+        /// <summary>The unit, one of the <see cref="Units"/>.</summary>
         public string Unit { get; }
 
+        /// <summary>The duration as a literal of the expression language, such as <c>18y</c>.</summary>
         public override string ToString() => Amount.ToString("R", CultureInfo.InvariantCulture) + Unit;
 
         /// <summary>

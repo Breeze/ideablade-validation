@@ -30,6 +30,7 @@ export function getPath(obj: unknown, path: string): unknown {
 
 /** A single validation failure. */
 export class ValidationError {
+  /** Validators create errors with `ValidatorBase.createError`, which works out the key. */
   constructor(
     /**
      * `name[_group]_propertyName` for a property rule (`required_firstName`), `name[_group][_id]` for a model-level rule
@@ -38,7 +39,9 @@ export class ValidationError {
      * {@link id}.
      */
     readonly key: string,
+    /** Everything the rule ran with: the model, the property, the value, and the validator's settings. */
     readonly context: ValidatorFunctionContext,
+    /** The validator that reported the error. */
     readonly validator: Validator,
   ) {}
 
@@ -81,10 +84,12 @@ export class ValidationError {
     return this.propertyNames.includes(propertyName);
   }
 
+  /** The model that was validated. */
   get model(): unknown {
     return this.context.model;
   }
 
+  /** The model type of {@link model}. */
   get modelType(): string {
     return this.context.modelType;
   }
@@ -94,6 +99,7 @@ export class ValidationError {
     return this.context.value;
   }
 
+  /** The message, with the placeholders of its template filled in. */
   get errorMessage(): string {
     return this.getErrorMessage();
   }
@@ -107,6 +113,7 @@ export class ValidationError {
     return formatMessage(ctx.messageTemplate, ctx);
   }
 
+  /** Returns the {@link errorMessage}. */
   toString(): string {
     return this.errorMessage;
   }

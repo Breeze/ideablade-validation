@@ -44,6 +44,10 @@ namespace IdeaBlade.Validation
         /// </summary>
         public TimeSpan AsyncTimeout { get; set; } = TimeSpan.FromSeconds(60);
 
+        /// <summary>
+        /// Called with the model, its model type and the timeout when the asynchronous validators take longer than
+        /// <see cref="AsyncTimeout"/>.
+        /// </summary>
         public Action<object, string, TimeSpan>? OnAsyncTimeout { get; set; }
 
         /// <summary>
@@ -68,6 +72,7 @@ namespace IdeaBlade.Validation
     /// <summary>Errors about one model that share a key, reported by <see cref="ValidationServiceOptions.OnDuplicateErrorKey"/>.</summary>
     public sealed class DuplicateErrorKeyInfo
     {
+        /// <summary>Creates the info.</summary>
         public DuplicateErrorKeyInfo(object model, string modelType, string key, IReadOnlyList<ValidationError> errors)
         {
             Model = model;
@@ -76,8 +81,11 @@ namespace IdeaBlade.Validation
             Errors = errors;
         }
 
+        /// <summary>The model the errors are about.</summary>
         public object Model { get; }
+        /// <summary>Its model type.</summary>
         public string ModelType { get; }
+        /// <summary>The key the errors share.</summary>
         public string Key { get; }
         /// <summary>The errors with that key, two or more.</summary>
         public IReadOnlyList<ValidationError> Errors { get; }
@@ -86,6 +94,7 @@ namespace IdeaBlade.Validation
     /// <summary>Event data for <see cref="ValidationService.ModelValidated"/>.</summary>
     public sealed class ModelValidatedEventArgs : EventArgs
     {
+        /// <summary>Creates the event data.</summary>
         public ModelValidatedEventArgs(object model, string modelType, IReadOnlyList<ValidationError> errors)
         {
             Model = model;
@@ -93,8 +102,11 @@ namespace IdeaBlade.Validation
             Errors = errors;
         }
 
+        /// <summary>The model that was validated.</summary>
         public object Model { get; }
+        /// <summary>Its model type.</summary>
         public string ModelType { get; }
+        /// <summary>Its errors; empty when it is valid.</summary>
         public IReadOnlyList<ValidationError> Errors { get; }
     }
 
@@ -108,6 +120,9 @@ namespace IdeaBlade.Validation
         private readonly IReadOnlyList<IValidatorContextProvider> _contextProviders;
         private readonly ValidationServiceOptions _options;
 
+        /// <summary>
+        /// Creates a service. With dependency injection, <c>AddIdeaBladeValidation</c> registers one.
+        /// </summary>
         public ValidationService(ValidationMetadata metadata, IEnumerable<IValidatorContextProvider>? contextProviders = null, ValidationServiceOptions? options = null)
         {
             ValidationMetadata = metadata ?? throw new ArgumentNullException(nameof(metadata));
@@ -115,11 +130,13 @@ namespace IdeaBlade.Validation
             _options = options ?? new ValidationServiceOptions();
         }
 
+        /// <summary>The metadata whose rules the service runs.</summary>
         public ValidationMetadata ValidationMetadata { get; }
 
         /// <summary>Raised after each model validation.</summary>
         public event EventHandler<ModelValidatedEventArgs>? ModelValidated;
 
+        /// <summary>The model type of a model, by <see cref="ValidationServiceOptions.ModelTypeResolver"/>.</summary>
         public string GetModelType(object model) => _options.ModelTypeResolver(model);
 
         /// <summary>Runs the synchronous validators for a model. Returns an empty list when valid.</summary>
@@ -145,6 +162,10 @@ namespace IdeaBlade.Validation
         public Task<IReadOnlyList<ValidationError>> ValidateModelAsync(object model, ValidationOptions? options = null, CancellationToken cancellationToken = default) =>
             ValidateModelAsync(model, GetModelType(model), options, cancellationToken);
 
+        /// <summary>
+        /// Runs all validators (synchronous and asynchronous) for a model of the given model type. Async validators
+        /// run concurrently and are subject to <see cref="ValidationServiceOptions.AsyncTimeout"/>.
+        /// </summary>
         public async Task<IReadOnlyList<ValidationError>> ValidateModelAsync(object model, string modelType, ValidationOptions? options = null, CancellationToken cancellationToken = default)
         {
             var errors = new List<ValidationError>();

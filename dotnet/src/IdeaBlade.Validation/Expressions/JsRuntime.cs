@@ -21,6 +21,7 @@ namespace IdeaBlade.Validation.Expressions
     /// <summary>A host namespace exposed to expressions (e.g. <c>Math</c>). Only listed members are reachable.</summary>
     public sealed class SafeNamespace
     {
+        /// <summary>Creates a namespace from the members expressions may use.</summary>
         public SafeNamespace(string name, IReadOnlyDictionary<string, object?> members, ExpressionFunction? call = null)
         {
             Name = name;
@@ -28,8 +29,13 @@ namespace IdeaBlade.Validation.Expressions
             Call = call;
         }
 
+        /// <summary>The name, used in error messages.</summary>
         public string Name { get; }
+        /// <summary>The members expressions can reach, by name.</summary>
         public IReadOnlyDictionary<string, object?> Members { get; }
+        /// <summary>
+        /// What calling the namespace itself does, as in <c>Number('12')</c>. Without it, it can't be called.
+        /// </summary>
         public ExpressionFunction? Call { get; }
     }
 
@@ -46,9 +52,13 @@ namespace IdeaBlade.Validation.Expressions
             Regex = regex;
         }
 
+        /// <summary>The JavaScript pattern, without the slashes.</summary>
         public string Source { get; }
+        /// <summary>The JavaScript flags.</summary>
         public string Flags { get; }
+        /// <summary>True with the <c>g</c> flag.</summary>
         public bool Global => Flags.IndexOf('g') >= 0;
+        /// <summary>The .NET regex that does the matching.</summary>
         public Regex Regex { get; }
 
         /// <summary>Creates a regex from a JavaScript pattern and flags (g, i, m, s, u, y).</summary>
@@ -71,6 +81,7 @@ namespace IdeaBlade.Validation.Expressions
             return new JsRegExp(pattern, flags, regex);
         }
 
+        /// <summary>The regex as a JavaScript literal: <c>/pattern/flags</c>.</summary>
         public override string ToString() => "/" + Source + "/" + Flags;
     }
 
@@ -139,8 +150,10 @@ namespace IdeaBlade.Validation.Expressions
         /// <summary>Converts an expression value back to a CLR value (undefined → null).</summary>
         public static object? Export(object? value) => value is Undefined ? null : value;
 
+        /// <summary>True for null and <see cref="Undefined"/>.</summary>
         public static bool IsNullish(object? v) => v == null || v is Undefined;
 
+        /// <summary>True for JSON arrays and .NET collections, but not for strings and dictionaries.</summary>
         public static bool IsArrayLike(object? v)
         {
             if (v == null || v is string || v is IDictionary || v is JsRegExp) return false;
@@ -163,8 +176,13 @@ namespace IdeaBlade.Validation.Expressions
             return new List<object?>();
         }
 
+        /// <summary>Whether an expression can call the value.</summary>
         public static bool IsCallable(object? v) => v is Delegate || v is ExpressionClosure || (v is SafeNamespace ns && ns.Call != null);
 
+        /// <summary>
+        /// Whether JavaScript treats the value as true: anything but false, 0, NaN, an empty string, null and
+        /// undefined.
+        /// </summary>
         public static bool Truthy(object? v)
         {
             switch (v)
@@ -180,6 +198,7 @@ namespace IdeaBlade.Validation.Expressions
             }
         }
 
+        /// <summary>The result of JavaScript's <c>typeof</c>.</summary>
         public static string TypeOf(object? v)
         {
             v = Normalize(v);
@@ -198,14 +217,22 @@ namespace IdeaBlade.Validation.Expressions
             }
         }
 
+        /// <summary>
+        /// The date as JavaScript's <c>getTime()</c> returns it: milliseconds since 1970 in UTC. A date without a kind
+        /// counts as local time.
+        /// </summary>
         public static double ToEpochMilliseconds(DateTime dt)
         {
             var utc = dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Local).ToUniversalTime();
             return (utc - Epoch).TotalMilliseconds;
         }
 
+        /// <summary>The local date for a number of milliseconds since 1970 in UTC.</summary>
         public static DateTime FromEpochMilliseconds(double ms) => Epoch.AddMilliseconds(ms).ToLocalTime();
 
+        /// <summary>
+        /// Converts a value to a number as JavaScript's <c>Number(value)</c> does; NaN when it isn't one.
+        /// </summary>
         public static double ToNumber(object? v)
         {
             v = Normalize(v);
@@ -228,6 +255,9 @@ namespace IdeaBlade.Validation.Expressions
             }
         }
 
+        /// <summary>
+        /// Converts a string to a number as JavaScript does: 0 for an empty one, NaN when it isn't a number.
+        /// </summary>
         public static double StringToNumber(string s)
         {
             s = s.Trim();
@@ -257,6 +287,7 @@ namespace IdeaBlade.Validation.Expressions
             return r.Replace("E+", "e+").Replace("E-", "e-");
         }
 
+        /// <summary>Converts a value to a string as JavaScript's <c>String(value)</c> does.</summary>
         public static string ToJsString(object? v)
         {
             v = Normalize(v);
