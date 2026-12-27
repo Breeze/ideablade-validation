@@ -1,6 +1,6 @@
 # Expression language
 
-Validator `condition`s, model `condition`s and the `expression` validator use a small, **side-effect-free subset of JavaScript expressions**. A safe interpreter evaluates them; `eval`/`Function` are never used, so they work under a strict Content-Security-Policy. The TypeScript and .NET implementations share one grammar and one conformance suite ([`spec/expression-conformance.json`](../spec/expression-conformance.json)).
+Validator `condition`s, model `condition`s and the `expression` validator use a small, **side-effect-free subset of JavaScript expressions**. A safe interpreter evaluates them; `eval`/`Function` are never used, so they work under a strict Content-Security-Policy. The TypeScript and .NET implementations share one grammar and one conformance suite ([`spec/expression-conformance.json`](https://github.com/Breeze/ideablade-validation/blob/main/spec/expression-conformance.json)).
 
 See [security.md](security.md) for the rationale.
 

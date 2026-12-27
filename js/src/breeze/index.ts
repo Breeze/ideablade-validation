@@ -11,6 +11,8 @@
  *    `validationErrorsOf` returns the ValidationErrors behind a Breeze error that one of them recorded.
  *
  * Plus `breezeEntityStore` to validate the contents of an EntityManager with `ValidationService.validateEntityStore`.
+ *
+ * @module ideablade-validation/breeze
  */
 import {
   type Entity,
@@ -438,7 +440,7 @@ export interface BreezeEntityStoreOptions {
 }
 
 /**
- * Wraps a Breeze EntityManager as an {@link EntityStore}; emits whenever entities are added, removed or changed.
+ * Wraps a Breeze EntityManager as an `EntityStore`; emits whenever entities are added, removed or changed.
  * Deleted and detached entities are left out by default (see {@link BreezeEntityStoreOptions.entityStates}).
  */
 export function breezeEntityStore(manager: EntityManager, options: BreezeEntityStoreOptions = {}): NotifyingEntityStore {

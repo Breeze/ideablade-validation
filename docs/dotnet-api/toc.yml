@@ -1,0 +1,7 @@
+# The top bar of the DocFX pages. The guides are VitePress pages, which DocFX can't see, so those links are full URLs.
+- name: API reference
+  href: reference/
+- name: Guide to the .NET package
+  href: https://breeze.github.io/ideablade-validation/dotnet
+- name: Documentation home
+  href: https://breeze.github.io/ideablade-validation/

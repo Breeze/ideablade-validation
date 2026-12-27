@@ -1,6 +1,6 @@
 # Metadata reference
 
-Metadata is JSON: the rules, per model type and property. Each rule names the **validator** that enforces it (`required`, `range`, `expression`, or one of your own) and gives it settings, a message, an id, and when it applies. It's usually generated on the server or authored per feature, and the TypeScript and .NET libraries read the same format. A JSON Schema is in [`spec/validation-metadata.schema.json`](../spec/validation-metadata.schema.json); reference it with `$schema` for editor completion and checking (see [Referencing the schema](#referencing-the-schema)):
+Metadata is JSON: the rules, per model type and property. Each rule names the **validator** that enforces it (`required`, `range`, `expression`, or one of your own) and gives it settings, a message, an id, and when it applies. It's usually generated on the server or authored per feature, and the TypeScript and .NET libraries read the same format. A JSON Schema is in [`spec/validation-metadata.schema.json`](https://github.com/Breeze/ideablade-validation/blob/main/spec/validation-metadata.schema.json); reference it with `$schema` for editor completion and checking (see [Referencing the schema](#referencing-the-schema)):
 
 ```json
 {

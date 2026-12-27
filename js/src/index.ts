@@ -1,3 +1,14 @@
+/**
+ * The core: the validation service, the metadata, the built-in validators and the expression language. It depends on
+ * no UI framework and no data layer; those integrations have import paths of their own.
+ *
+ * @example
+ * const service = createValidationService({ metadata: { Customer: { properties: { name: { required: true } } } } });
+ * const errors = service.validateModelSync(customer, 'Customer');
+ *
+ * @module ideablade-validation
+ */
+
 // Core
 export * from './core/context.js';
 export * from './core/metadata-config.js';

@@ -352,7 +352,7 @@ export class ValidationService {
    * changes, `options.event$` emits or {@link revalidate} is called. Each run emits the sync errors at once
    * (`pending: true` while async validators run), then all errors when the async ones complete.
    *
-   * Without a store, it validates the service's {@link entityStore}, and follows it: when the scope moves on to another
+   * Without a store, it validates the service's `entityStore`, and follows it: when the scope moves on to another
    * store ({@link setEntityStore}), it validates that one; without a store, it emits a result with no entities. Called
    * without arguments, it returns the same shared Observable every time, so everything in a scope that reacts to its
    * errors, such as a Save button and a list of broken rules, shares one validation.

@@ -2,6 +2,8 @@
 
 `ideablade-validation/angular` provides standalone providers, injection tokens, signal helpers, reactive-forms validators and template-driven-forms directives. Signal Forms support is in `ideablade-validation/angular/signal-forms` ([below](#signal-forms)). Tested with Angular 22; it works with Angular 17.1 and later (it needs `makeEnvironmentProviders`, `inject`, signal inputs and `@angular/core/rxjs-interop`). It also needs `@angular/forms`.
 
+Every export is listed in the API reference: [`angular`](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/angular/) and [`angular/signal-forms`](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/angular/signal-forms/).
+
 The library uses no decorators. Everything is functional DI, so it needs no Angular compiler step and is AOT/zoneless friendly. The two directives ship as partial declarations, the format Angular libraries publish, which the Angular CLI links when it builds your app.
 
 ## Setup

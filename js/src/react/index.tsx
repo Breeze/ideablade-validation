@@ -9,6 +9,8 @@
  *   const { errorsFor, isValid, pending } = useValidation(customer, 'Customer');
  *   ...
  * }
+ *
+ * @module ideablade-validation/react
  */
 import {
   type DependencyList,
