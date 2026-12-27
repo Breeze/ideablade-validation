@@ -12,6 +12,7 @@ const guideSidebar = [
     items: [
       { text: 'Overview', link: '/' },
       { text: 'Concepts', link: '/concepts' },
+      { text: 'AI assistants', link: '/ai-assistants' },
     ],
   },
   {

@@ -116,7 +116,7 @@ The [documentation site](https://breeze.github.io/ideablade-validation/) has the
 | [Integrating your data layer](docs/concepts.md#integrating-your-data-layer) · [Breeze](docs/breeze.md) | Connecting any persistence layer, and the ready-made Breeze integration |
 | [Metadata editor](https://github.com/Breeze/ideablade-validation-editor) | A desktop app for editing the metadata ([below](#metadata-editor)) |
 | API reference: [TypeScript](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/) · [.NET](https://breeze.github.io/ideablade-validation/api/dotnet/) | Every public type and member of the two packages |
-| [AI assistants](#ai-assistants) | These docs and code for Claude Code and other MCP clients, through [IdeaBlade docs](https://github.com/Breeze/ideablade-docs) |
+| [AI assistants](docs/ai-assistants.md) | These docs and code for Claude Code and other MCP clients, through [IdeaBlade docs](https://github.com/Breeze/ideablade-docs) |
 
 ## Metadata editor
 
@@ -128,7 +128,7 @@ The [documentation site](https://breeze.github.io/ideablade-validation/) has the
 
 ## AI assistants
 
-This library is newer than what AI models were trained on, so an assistant asked to use it has nothing to remember and guesses at the API. [IdeaBlade docs](https://github.com/Breeze/ideablade-docs), an MCP server from the same team, gives assistants such as Claude Code this repository's documentation and code instead, along with Breeze 3 and TempHire, which show the library in a real application. A search returns a few short passages, each with its source and a link, so the assistant reads what it needs rather than whole pages or files. You run the server yourself, in one Docker container, and a Claude Code plugin adds the skill that tells Claude to look things up before writing code with the library. The Breeze 3 docs [set it up in three steps](https://breeze.github.io/breeze-client-v3/guide/ai-assistants#set-it-up-with-claude-code).
+This library is newer than what AI models were trained on, so an assistant asked to use it has nothing to remember and guesses at the API. [IdeaBlade docs](https://github.com/Breeze/ideablade-docs), an MCP server from the same team, gives assistants such as Claude Code this repository's documentation and code instead, along with Breeze 3 and TempHire, which show the library in a real application. A search returns a few short passages, each with its source and a link, so the assistant reads what it needs rather than whole pages or files. You run the server yourself, in one Docker container, and a Claude Code plugin adds the skill that tells Claude to look things up before writing code with the library. [AI assistants](docs/ai-assistants.md#set-it-up-with-claude-code) sets it up in three steps.
 
 ## Repository layout
 

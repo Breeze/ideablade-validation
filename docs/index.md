@@ -77,6 +77,6 @@ var errors = validationService.ValidateModel(customer);
 
 :::
 
-Next: [Concepts](concepts.md), or straight to [Angular](angular.md), [React](react.md), [Breeze](breeze.md) or [.NET](dotnet.md).
+Next: [Concepts](concepts.md), or straight to [Angular](angular.md), [React](react.md), [Breeze](breeze.md) or [.NET](dotnet.md). If you work with an AI coding assistant, give it these docs first: see [AI assistants](ai-assistants.md).
 
 To see it in a real application, look at TempHire, a staffing app with an [Angular](https://github.com/Breeze/temphire.angular) and a [React](https://github.com/Breeze/temphire.react) client that share one [.NET server](https://github.com/Breeze/temphire.server).
