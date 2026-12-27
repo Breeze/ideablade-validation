@@ -23,7 +23,7 @@ IdeaBlade Validation puts the rules with the data instead. The rules for each ty
 - **Error visibility**: a new record is not all red before the user has typed anything. Its first errors show once the user gets to a field, errors the user causes show at once (also across fields), and everything shows on a save attempt.
 - **No `eval`.** Conditions and expressions run in a safe, sandboxed expression interpreter that works under a strict Content Security Policy. The grammar is shared with the .NET package, and dates take durations: `model.dateOfBirth + 18y <= model.hireDate`.
 - **Angular** (standalone providers, signals, reactive, template-driven and Signal Forms) and **React** (hooks) integrations, both optional peer dependencies.
-- **Any data layer.** The core knows nothing about where your data comes from: Breeze, an ORM or REST client, NgRx, MobX, or plain objects. A ready-made **Breeze 3** integration ships with the package, built only on the core's public extension points, so any other persistence layer plugs in the same way ([Integrating your data layer](https://github.com/Breeze/ideablade-validation/blob/main/docs/concepts.md#integrating-your-data-layer)).
+- **Any data layer.** The core knows nothing about where your data comes from: Breeze, an ORM or REST client, NgRx, MobX, or plain objects. A ready-made **Breeze 3** integration ships with the package, built only on the core's public extension points, so any other persistence layer plugs in the same way ([Integrating your data layer](https://breeze.github.io/ideablade-validation/concepts#integrating-your-data-layer)).
 
 ### Compared with Zod and other schema libraries
 
@@ -39,7 +39,7 @@ Zod, Yup, Valibot and similar libraries describe the shape of a value in TypeScr
 | `ideablade-validation/react` | `ValidationProvider`, `useValidation`, `useValidationScope`, `useEntityStoreValidation`, `ValidationForm`, `useFieldValidation`, `ErrorVisibilityProvider`, `useShownErrors` | `react ≥18` |
 | `ideablade-validation/breeze` | Optional ready-made Breeze integration: `breezeValidator`, `installBreezeValidators`, `validationErrorsOf`, `breezeEntityStore`, `breezeModelType`, `breezeRuleSource`, `breezeIsNew` | `breeze-client ≥3` |
 
-The package is ESM-only and requires Node.js ≥ 22 for server-side use. The metadata JSON schema ships at `ideablade-validation/schema/validation-metadata.schema.json`; for referencing it from `$schema`, a URL works best ([Referencing the schema](https://github.com/Breeze/ideablade-validation/blob/main/docs/metadata.md#referencing-the-schema)).
+The package is ESM-only and requires Node.js ≥ 22 for server-side use. The metadata JSON schema ships at `ideablade-validation/schema/validation-metadata.schema.json`; for referencing it from `$schema`, a URL works best ([Referencing the schema](https://breeze.github.io/ideablade-validation/metadata#referencing-the-schema)).
 
 ## Quick start
 
@@ -86,12 +86,13 @@ providers: [provideValidation({ metadata })]   // with Breeze, e.g. also validat
 
 | Topic | |
 |---|---|
-| [Concepts](https://github.com/Breeze/ideablade-validation/blob/main/docs/concepts.md) | Architecture, context, groups, sync/async, and why RxJS |
-| [Metadata reference](https://github.com/Breeze/ideablade-validation/blob/main/docs/metadata.md) | The JSON format |
-| [Validators](https://github.com/Breeze/ideablade-validation/blob/main/docs/validators.md) | Built-in validators, and writing your own |
-| [Expressions](https://github.com/Breeze/ideablade-validation/blob/main/docs/expressions.md) | The safe expression language |
-| [Security](https://github.com/Breeze/ideablade-validation/blob/main/docs/security.md) | Why expressions run in a safe interpreter instead of `eval` |
-| [Angular](https://github.com/Breeze/ideablade-validation/blob/main/docs/angular.md) · [React](https://github.com/Breeze/ideablade-validation/blob/main/docs/react.md) · [Breeze](https://github.com/Breeze/ideablade-validation/blob/main/docs/breeze.md) | Integrations |
+| [Concepts](https://breeze.github.io/ideablade-validation/concepts) | Architecture, context, groups, sync/async, and why RxJS |
+| [Metadata reference](https://breeze.github.io/ideablade-validation/metadata) | The JSON format |
+| [Validators](https://breeze.github.io/ideablade-validation/validators) | Built-in validators, and writing your own |
+| [Expressions](https://breeze.github.io/ideablade-validation/expressions) | The safe expression language |
+| [Security](https://breeze.github.io/ideablade-validation/security) | Why expressions run in a safe interpreter instead of `eval` |
+| [Angular](https://breeze.github.io/ideablade-validation/angular) · [React](https://breeze.github.io/ideablade-validation/react) · [Breeze](https://breeze.github.io/ideablade-validation/breeze) | Integrations |
+| [API reference](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/) | Every export, per import path |
 
 **Metadata editor.** [IdeaBlade Validation Editor](https://github.com/Breeze/ideablade-validation-editor) is a desktop app for writing the metadata through forms instead of by hand, with the library's own checks, and for printing the rules in plain English or as PDF.
 
