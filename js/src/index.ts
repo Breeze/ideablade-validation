@@ -30,6 +30,7 @@ import { ValidationMetadata, type ValidationMetadataOptions } from './core/metad
 import { ValidationService, type ValidationServiceOptions } from './core/validation-service.js';
 import { defaultValidators } from './validators/default-validators.js';
 
+/** The options of {@link createValidationService}: those of the metadata and of the service. */
 export interface CreateValidationServiceOptions extends ValidationMetadataOptions, ValidationServiceOptions {
   /** Register {@link defaultValidators} in addition to `validators`. Default true. */
   includeDefaultValidators?: boolean;

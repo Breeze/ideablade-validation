@@ -11,12 +11,20 @@ export type AsyncValidationOutcome = Observable<SyncValidationOutcome>;
 
 /** A validator instance created by a {@link ValidatorFactory}. */
 export interface Validator {
+  /** The name the validator is registered under, which metadata refers to. */
   readonly name: string;
+  /** The group of the rule; undefined for an ungrouped rule. */
   readonly group: string | undefined;
+  /** The validator's settings and message template, from the rule's `context`. */
   readonly context?: Partial<ValidationContextBase>;
+  /** True when {@link validate} returns an Observable. */
   readonly isAsync: boolean;
   /** Set by the framework to the rule the validator was created for. */
   rule?: RuleInfo;
+  /**
+   * Checks a value: the property's for a property rule, the model for a model-level rule. Returns the errors, or null
+   * when it is valid; an asynchronous validator returns an Observable of them.
+   */
   validate(value: unknown, context?: ValidationContext): SyncValidationOutcome | AsyncValidationOutcome;
   /**
    * Optional, for sync validators: a complete check that may be asynchronous. `validateModelAsync` and `validate`
@@ -40,7 +48,9 @@ export type AsyncValidatorFunction = (
 
 /** Creates a validator for a given group and configured context. Registered by name. */
 export interface ValidatorFactory {
+  /** The name metadata refers to. */
   name: string;
+  /** Creates the validator for one rule, from the rule's group and `context`. */
   fn: (group: string | undefined, context?: Partial<ValidationContextBase>) => Validator;
 }
 
@@ -64,11 +74,18 @@ export function errorKey(name: string, group: string | undefined, propertyName: 
 
 /** Base class with key/context helpers shared by all validators. */
 export abstract class ValidatorBase {
+  /**
+   * The rule the validator was created for. Set by the framework; undefined for a validator that is called directly.
+   */
   rule?: RuleInfo;
 
+  /** Called by the subclasses. */
   protected constructor(
+    /** The name the validator is registered under, which metadata refers to. */
     readonly name: string,
+    /** The group of the rule; undefined for an ungrouped rule. */
     readonly group: string | undefined,
+    /** The validator's settings and message template, from the rule's `context`. */
     readonly context?: Partial<ValidationContextBase>,
   ) {}
 
@@ -80,6 +97,7 @@ export abstract class ValidatorBase {
     return errorKey(this.name, this.group, context?.propertyName, this.rule?.id);
   }
 
+  /** Combines the validator's own context with that of the validation, which wins, and adds the value. */
   protected getValidatorFunctionContext(value: unknown, context?: ValidationContext): ValidatorFunctionContext {
     return {
       ...(this.context ?? {}),
@@ -90,6 +108,7 @@ export abstract class ValidatorBase {
     } as ValidatorFunctionContext;
   }
 
+  /** Creates the error for a failed check. An `exception` that caused it is added to the error's context. */
   protected createError(ctx: ValidatorFunctionContext, exception?: unknown): ValidationError {
     const errorCtx = exception === undefined ? ctx : { ...ctx, exception };
     return new ValidationError(this.getKey(ctx), errorCtx, this as unknown as Validator);
@@ -106,8 +125,10 @@ export function withMessage(
 
 /** A validator backed by a synchronous predicate. An exception thrown by the predicate counts as a failure. */
 export class SyncValidator extends ValidatorBase implements Validator {
+  /** Always false. */
   readonly isAsync = false;
 
+  /** Creates a validator from a predicate that returns true for a valid value. */
   constructor(
     name: string,
     group: string | undefined,
@@ -130,8 +151,10 @@ export class SyncValidator extends ValidatorBase implements Validator {
 
 /** A validator backed by an asynchronous predicate. Errors and exceptions count as failures. */
 export class AsyncValidator extends ValidatorBase implements Validator {
+  /** Always true. */
   readonly isAsync = true;
 
+  /** Creates a validator from a predicate that resolves to true for a valid value. */
   constructor(
     name: string,
     group: string | undefined,

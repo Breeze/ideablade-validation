@@ -47,12 +47,16 @@ export type RuleConfigLike = string | RuleConfig;
 export interface RuleGroupConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
+  /** The name of the group. */
   group: string;
+  /** The rules in the group. */
   rules: RuleConfigLike[];
 }
 
+/** An entry in a list of rules: a rule, or a group of them. */
 export type RuleOrGroupConfig = RuleConfigLike | RuleGroupConfig;
 
+/** The rules and settings of one property. */
 export interface PropertyValidationConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   readonly $comment?: MetadataComment;
@@ -63,6 +67,7 @@ export interface PropertyValidationConfig {
    * models that edit some of an entity's properties.
    */
   readonly from?: string;
+  /** The name messages use for the property. Default: the property name. */
   readonly displayName?: string;
   /** Shorthand for a rule with the `required` validator (id `REQUIRED`). */
   readonly required?: boolean;
@@ -70,13 +75,16 @@ export interface PropertyValidationConfig {
   readonly minLength?: number;
   /** Shorthand for a rule with the `maxLength` validator (id `MAX_LENGTH`). */
   readonly maxLength?: number;
+  /** The property's rules, in addition to the shorthands. */
   readonly rules?: RuleOrGroupConfig[];
 }
 
+/** The properties of a model type, by name. */
 export interface PropertyValidationConfigMap {
   [propertyName: string]: PropertyValidationConfig;
 }
 
+/** The rules of one model type: about the model as a whole, and per property. */
 export interface ModelValidationConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   readonly $comment?: MetadataComment;
@@ -84,11 +92,13 @@ export interface ModelValidationConfig {
   readonly extends?: string;
   /** Model-level rules; their validators receive the whole model as value. */
   readonly rules?: RuleOrGroupConfig[];
+  /** The rules and settings per property. */
   readonly properties?: PropertyValidationConfigMap;
   /** Expression; models for which it is falsy are skipped when validating an entity store. */
   readonly condition?: string;
 }
 
+/** The `global` section of the metadata. */
 export interface GlobalMetadataConfig {
   /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
@@ -101,8 +111,11 @@ export interface GlobalMetadataConfig {
  * editors and readers; they are not model types (see {@link isModelTypeKey}).
  */
 export interface ModelValidationMetadataMap {
+  /** The JSON schema, for editors; ignored when validating. */
   $schema?: string;
+  /** A note for the people who maintain the metadata; ignored when validating. */
   $comment?: MetadataComment;
+  /** Rules that apply to every model type. */
   global?: GlobalMetadataConfig;
   [modelType: string]: ModelValidationConfig | GlobalMetadataConfig | MetadataComment | undefined;
 }
@@ -115,6 +128,7 @@ export function isModelTypeKey(key: string): boolean {
 /** One or more metadata maps (arrays may be nested one level, as produced by multi providers). */
 export type ModelValidationMetadataLike = ModelValidationMetadataMap | (ModelValidationMetadataMap | ModelValidationMetadataMap[])[];
 
+/** Whether an entry in a list of rules is a group rather than a single rule. */
 export function isRuleGroupConfig(config: unknown): config is RuleGroupConfig {
   return typeof config === 'object' && config !== null && !!(config as RuleGroupConfig).group;
 }

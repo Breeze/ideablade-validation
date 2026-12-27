@@ -37,6 +37,7 @@ The site describes the latest release only. Older versions of the guides are in 
 
 ## Writing
 
+- Every public item needs a doc comment. The docs build fails on a TypeScript export or member without one, and the C# compiler on a public .NET member.
 - The guides must work on GitHub too. Link between them with relative `.md` paths, and to anything outside `docs/` or in the API reference with a full URL. Headings get the same anchors as on GitHub.
 - A new guide needs an entry in the sidebar in `docs/.vitepress/config.mts`.
 - A new import path of the npm package needs an entry point in `typedoc.config.mjs`, a `@module` comment in its source file, and a row in `docs/api/index.md`.

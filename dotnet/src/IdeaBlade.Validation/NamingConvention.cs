@@ -27,6 +27,7 @@ namespace IdeaBlade.Validation
     /// </summary>
     public sealed class NamingConvention
     {
+        /// <summary>Creates a convention from two functions that translate names.</summary>
         /// <param name="name">A name for the convention, for diagnostics.</param>
         /// <param name="toModelName">Turns a metadata property name into the model's.</param>
         /// <param name="toMetadataName">Turns a model property name into the metadata's.</param>
@@ -40,6 +41,7 @@ namespace IdeaBlade.Validation
         private readonly Func<string, string> _toModelName;
         private readonly Func<string, string> _toMetadataName;
 
+        /// <summary>The convention's name, for diagnostics.</summary>
         public string Name { get; }
 
         /// <summary>The model's name for a metadata property name: <c>stateId</c> → <c>StateId</c> with <see cref="CamelCase"/>.</summary>
@@ -61,6 +63,7 @@ namespace IdeaBlade.Validation
         /// <summary>The metadata uses the models' names as they are.</summary>
         public static NamingConvention None { get; } = new NamingConvention(nameof(None), name => name, name => name);
 
+        /// <summary>Returns the <see cref="Name"/>.</summary>
         public override string ToString() => Name;
 
         /// <summary>

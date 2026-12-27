@@ -27,6 +27,7 @@ import { bothFilters, inGroup } from '../core/rule-filter.js';
 import { type ReadonlyMetadata, type RuleFilter, ValidationService } from '../core/validation-service.js';
 import { trackVisibility } from './index.js';
 
+/** The options of {@link validateWithMetadata}. */
 export interface ValidateWithMetadataOptions {
   /**
    * The model type, or a function of the model that returns it. Default: the registered model type resolvers

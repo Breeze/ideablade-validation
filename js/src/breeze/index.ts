@@ -88,11 +88,15 @@ type BreezeProperty = { readonly name: string; readonly validators: BreezeValida
  * so a form isn't left pending, waiting for an async check that has nothing to do.
  */
 export class BreezePropertyValidator extends ValidatorBase implements Validator {
+  /** Always false. {@link validateAsync} runs the asynchronous validators. */
   readonly isAsync = false;
   declare rule?: RuleInfo;
   /** Runs all of the property's Breeze validators, sync and async; present only when it has async ones. */
   readonly validateAsync?: (value: unknown, context?: ValidationContext) => Observable<ValidationError[] | null>;
 
+  /**
+   * Created by {@link breezePropertyValidator}. `context.breezeProperty` is the Breeze property whose validators run.
+   */
   constructor(group?: string, context?: Partial<ValidationContextBase>) {
     super('breezeProperty', group, { ...context, messageTemplate: context?.messageTemplate || 'Breeze validation error' });
     if ((context?.breezeProperty as BreezeProperty | undefined)?.validators.some((v) => v.isAsync)) {
@@ -100,10 +104,12 @@ export class BreezePropertyValidator extends ValidatorBase implements Validator 
     }
   }
 
+  /** Creates the validator, as the {@link breezePropertyValidator} factory does. */
   static create(group?: string, context?: Partial<ValidationContextBase>): BreezePropertyValidator {
     return new BreezePropertyValidator(group, context);
   }
 
+  /** Runs the property's synchronous Breeze validators. Returns their errors, or null when the value is valid. */
   validate(value: unknown, context?: ValidationContext): ValidationError[] | null {
     const ctx = this.getValidatorFunctionContext(value, context);
     const property = ctx.breezeProperty as BreezeProperty;
@@ -197,17 +203,24 @@ export function breezeRuleSource(metadataStore: MetadataStore | (() => MetadataS
  * no Breeze events. So it can run while a UI renders, and the entity's own validation state stays Breeze's.
  */
 export class BreezeValidationAdapter extends ValidatorBase implements Validator {
+  /** Always false. {@link validateAsync} runs the asynchronous validators. */
   readonly isAsync = false;
   declare rule?: RuleInfo;
 
+  /** Created by {@link breezeValidator}. */
   constructor(group?: string, context?: Partial<ValidationContextBase>) {
     super('breeze', group, { ...context, messageTemplate: context?.messageTemplate || 'Breeze validation error' });
   }
 
+  /** Creates the validator, as the {@link breezeValidator} factory does. */
   static create(group?: string, context?: Partial<ValidationContextBase>): BreezeValidationAdapter {
     return new BreezeValidationAdapter(group, context);
   }
 
+  /**
+   * Runs the entity's synchronous Breeze validators. Returns their errors, or null when it is valid or not a Breeze
+   * entity.
+   */
   validate(value: unknown, context?: ValidationContext): ValidationError[] | null {
     if (!isBreezeEntity(value) || isRunning(value)) {
       return null;
@@ -215,6 +228,7 @@ export class BreezeValidationAdapter extends ValidatorBase implements Validator 
     return this.validateRules(value, context, false) as ValidationError[] | null;
   }
 
+  /** Runs all of the entity's Breeze validators, sync and async. */
   validateAsync(value: unknown, context?: ValidationContext): Observable<ValidationError[] | null> {
     return defer(async () => (!isBreezeEntity(value) || isRunning(value) ? null : this.validateRules(value, context, true)));
   }
@@ -270,6 +284,7 @@ export class BreezeValidationAdapter extends ValidatorBase implements Validator 
 
 /** A ValidationError carrying a message already formatted by Breeze. */
 export class BreezeMappedValidationError extends ValidationError {
+  /** `breezeMessage` is the message to report. */
   constructor(
     key: string,
     context: ValidatorFunctionContext,
@@ -297,6 +312,7 @@ function isRunning(entity: Entity): boolean {
   return !!(entity.entityAspect as { [RUNNING]?: boolean })[RUNNING];
 }
 
+/** The options of {@link installBreezeValidators}. */
 export interface InstallBreezeValidatorsOptions {
   /** Entity type short names to install on. Default: every entity type that has metadata or global rules. */
   entityTypes?: string[];
@@ -428,6 +444,7 @@ export function validationErrorsOf(breezeError: BreezeValidationError): Validati
   return [...((breezeError.context as { errors?: ValidationError[] } | undefined)?.errors ?? [])];
 }
 
+/** The options of {@link breezeEntityStore}. */
 export interface BreezeEntityStoreOptions {
   /** Only include these entity types (short names). */
   entityTypes?: string[];

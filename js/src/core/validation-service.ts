@@ -61,8 +61,11 @@ export type ReadonlyMetadata<T> = T extends (...args: infer A) => infer R
  */
 export type RuleFilter = (rule: ReadonlyMetadata<RuleInfo>) => boolean;
 
+/** The result of validating a set of entities. */
 export interface EntitiesValidationResult {
+  /** The entities that were validated. */
   entities: EntityInfo[];
+  /** The errors of all of them. Each error has the `model` it is about. */
   validationErrors: ValidationError[];
   /**
    * True while asynchronous validators are still running: `validationErrors` then holds the sync errors only, and
@@ -75,6 +78,7 @@ const noEntities: EntitiesValidationResult = { entities: [], validationErrors: [
 
 /** Result of {@link ValidationService.validate}: sync errors immediately, async errors when complete. */
 export interface ModelValidationState {
+  /** The errors found so far. */
   errors: ValidationError[];
   /** True while asynchronous validators are still running. */
   pending: boolean;
@@ -112,6 +116,7 @@ export interface NotifyingEntityStore {
  */
 export type Coalesce = number | false;
 
+/** Options for one validation. */
 export interface ValidationOptions {
   /** Decides which rules run. Default: all of them. */
   ruleFilter?: RuleFilter;
@@ -137,13 +142,17 @@ export type ModelTypeResolver = (model: unknown) => string | undefined;
 
 /** Errors about one model that share a key, reported by {@link ValidationServiceOptions.onDuplicateErrorKey}. */
 export interface DuplicateErrorKeyInfo {
+  /** The model the errors are about. */
   model: unknown;
+  /** Its model type. */
   modelType: string;
+  /** The key the errors share. */
   key: string;
   /** The errors with that key, two or more. */
   errors: ValidationError[];
 }
 
+/** Options of a {@link ValidationService}. */
 export interface ValidationServiceOptions {
   /** Providers that add context values per model (Angular: VALIDATOR_CONTEXT_PROVIDER). */
   contextProviders?: readonly ValidatorContextProvider[];
@@ -160,6 +169,7 @@ export interface ValidationServiceOptions {
    * continues as if they reported no errors and `onAsyncTimeout` is called. Default 60,000; 0 disables.
    */
   asyncTimeout?: number;
+  /** Called when the asynchronous validators of a model take longer than {@link asyncTimeout}. */
   onAsyncTimeout?: (info: { model: unknown; modelType: string; timeout: number }) => void;
   /**
    * Called when one validation of a model reports two or more errors with the same key. Errors are told apart by
@@ -212,7 +222,9 @@ export class ValidationService {
   private readonly onDuplicateErrorKey: (info: DuplicateErrorKeyInfo) => void;
   private readonly coalesce: Coalesce;
 
+  /** Creates a service. {@link createValidationService} does it in one step, with the default validators. */
   constructor(
+    /** The metadata whose rules the service runs. */
     readonly validationMetadata: ValidationMetadata,
     options: ValidationServiceOptions = {},
   ) {
@@ -284,7 +296,12 @@ export class ValidationService {
   }
 
   /** Emits after each model validation (sync or async). */
-  get modelValidated$(): Observable<{ modelInfo: EntityInfo; validationErrors: ValidationError[] }> {
+  get modelValidated$(): Observable<{
+    /** The model that was validated, and its model type. */
+    modelInfo: EntityInfo;
+    /** Its errors; empty when it is valid. */
+    validationErrors: ValidationError[];
+  }> {
     return this.modelValidated.asObservable();
   }
 

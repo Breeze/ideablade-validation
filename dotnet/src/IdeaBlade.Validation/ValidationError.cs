@@ -16,6 +16,9 @@ namespace IdeaBlade.Validation
 
         private static readonly Regex Placeholder = new Regex(@"%([\w.]+)%", RegexOptions.CultureInvariant);
 
+        /// <summary>
+        /// Creates an error. Validators use <c>ValidatorBase.CreateError</c>, which works out the key.
+        /// </summary>
         public ValidationError(string key, ValidatorFunctionContext context, ValidatorBase validator)
         {
             Key = key;
@@ -30,7 +33,11 @@ namespace IdeaBlade.Validation
         /// that share a validator name and group: tell those apart by <see cref="Id"/>.
         /// </summary>
         public string Key { get; }
+        /// <summary>
+        /// Everything the rule ran with: the model, the property, the value, and the validator's settings.
+        /// </summary>
         public ValidatorFunctionContext Context { get; }
+        /// <summary>The validator that reported the error.</summary>
         public ValidatorBase Validator { get; }
 
         /// <summary>Stable identifier from the metadata (<c>id</c>), or the key if no id was configured.</summary>
@@ -62,9 +69,13 @@ namespace IdeaBlade.Validation
 
         /// <summary>True when the error is about <paramref name="propertyName"/>, a model property name (one of its <see cref="PropertyNames"/>).</summary>
         public bool IsFor(string propertyName) => PropertyNames.Contains(propertyName);
+        /// <summary>The model that was validated.</summary>
         public object? Model => Context.Model;
+        /// <summary>The model type of <see cref="Model"/>.</summary>
         public string? ModelType => Context.ModelType;
+        /// <summary>The value that failed validation.</summary>
         public object? Value => Context.Value;
+        /// <summary>The message, with the placeholders of its template filled in.</summary>
         public string ErrorMessage => GetErrorMessage();
 
         /// <summary>Formats the message template, optionally overriding the display name.</summary>
@@ -77,6 +88,7 @@ namespace IdeaBlade.Validation
             return FormatMessage(ctx.MessageTemplate, ctx);
         }
 
+        /// <summary>Returns the <see cref="ErrorMessage"/>.</summary>
         public override string ToString() => ErrorMessage;
 
         /// <summary>Replaces <c>%path.to.value%</c> placeholders with values from the context.</summary>
@@ -113,9 +125,12 @@ namespace IdeaBlade.Validation
         }
     }
 
+    /// <summary>Checks on a list of errors.</summary>
     public static class ValidationErrorExtensions
     {
+        /// <summary>True when there is at least one error.</summary>
         public static bool HasErrors(this IEnumerable<ValidationError>? errors) => errors != null && errors.Any();
+        /// <summary>True when there are no errors.</summary>
         public static bool Success(this IEnumerable<ValidationError>? errors) => !errors.HasErrors();
     }
 }

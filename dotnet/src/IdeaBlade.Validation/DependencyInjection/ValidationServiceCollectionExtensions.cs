@@ -22,6 +22,7 @@ namespace Microsoft.Extensions.DependencyInjection
 
         internal ValidationBuilder(IServiceCollection services) { Services = services; }
 
+        /// <summary>The service collection the library is registered in.</summary>
         public IServiceCollection Services { get; }
 
         /// <summary>Adds a parsed metadata map.</summary>
@@ -130,6 +131,7 @@ namespace Microsoft.Extensions.DependencyInjection
         }
     }
 
+    /// <summary>Registers IdeaBlade Validation for dependency injection.</summary>
     public static class ValidationServiceCollectionExtensions
     {
         /// <summary>

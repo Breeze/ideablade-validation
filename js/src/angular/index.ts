@@ -92,6 +92,7 @@ export const VALIDATION_SERVICE_OPTIONS = new InjectionToken<Pick<ValidationServ
   'IdeaBlade.ValidationServiceOptions',
 );
 
+/** The options of {@link provideValidation}. */
 export interface ValidationConfig extends Pick<ValidationServiceOptions, 'asyncTimeout' | 'onAsyncTimeout' | 'coalesce' | 'onDuplicateErrorKey'> {
   /** Metadata maps (more can be added with {@link provideValidationMetadata} or `ValidationMetadata.setMetadata`). */
   metadata?: ModelValidationMetadataLike;
@@ -182,6 +183,7 @@ export function provideValidationScope(entityStore?: () => EntityStore | undefin
   ];
 }
 
+/** The options of {@link provideErrorVisibility}. */
 export interface ProvideErrorVisibilityOptions extends ErrorVisibilityOptions {
   /**
    * Also report every result of the continuous validation of the scope's entity store ({@link ErrorVisibility.watch}),
@@ -297,6 +299,7 @@ export function injectErrorVisibility(visibility?: ErrorVisibility | null): Erro
   };
 }
 
+/** Registers validation metadata, in addition to the `metadata` of {@link provideValidation}. */
 export function provideValidationMetadata(...metadata: ModelValidationMetadataLike[]): Provider[] {
   return metadata.map((m) => ({ provide: VALIDATION_METADATA, useValue: m, multi: true }));
 }
@@ -403,7 +406,14 @@ export function injectFormValidators(): FormValidators {
  * Which rules a reactive form or control runs: a rule group, or a group and a rule filter. A string is a group.
  * Without either, all rules run.
  */
-export type FormRules = string | { group?: string; ruleFilter?: RuleFilter };
+export type FormRules =
+  | string
+  | {
+      /** Only the rules of this group run. Default: all rules. */
+      group?: string;
+      /** Decides which rules run, within the group if there is one. Default: all rules. */
+      ruleFilter?: RuleFilter;
+    };
 
 /** The group and rule filter of {@link FormRules}. */
 function formRulesOf(rules: FormRules | undefined): { group?: string; ruleFilter?: RuleFilter } {
@@ -451,11 +461,13 @@ function sameValues(a: readonly unknown[], b: readonly unknown[]): boolean {
 
 /** What a {@link FormModelValidation} validates: the model and its type, and the group, rule filter and context to use. */
 export interface FormModelTarget {
+  /** The model and its model type. */
   info: EntityInfo;
   /** Only the rules of this group run. Default: all rules. */
   group?: string;
   /** Decides which rules run, within the group if there is one. Default: all rules. */
   ruleFilter?: RuleFilter;
+  /** Values merged into every validator's context. */
   context?: GlobalValidationContext;
 }
 
@@ -496,6 +508,10 @@ export class FormModelValidation {
   /** Errors to show about the model as a whole: {@link modelErrors}, without those an {@link ErrorVisibility} hides. */
   readonly shownModelErrors: Signal<readonly ValidationError[]> = computed(() => this.shownErrorsAbout());
 
+  /**
+   * Usually created by {@link FormValidators.validateFormGroup} or a directive. `target` returns what to validate, or
+   * null for nothing; `onRefresh` runs after the errors were updated.
+   */
   constructor(
     private readonly validationService: ValidationService,
     private readonly target: () => FormModelTarget | null,
@@ -557,6 +573,7 @@ export class FormModelValidation {
     }
   }
 
+  /** Removes a control: its value no longer takes part in the validation. */
   unregister(control: AbstractControl): void {
     this.controls.get(control)?.subscription.unsubscribe();
     if (this.controls.delete(control)) {
@@ -730,6 +747,7 @@ export class FormModelValidation {
  * of the model's property, keyed by error key (`control.errors['required_email'].errorMessage`).
  */
 export class FormValidators {
+  /** Created by {@link provideValidation}. Get it with {@link injectFormValidators}. */
   constructor(private readonly validationService: ValidationService) {}
 
   /**
@@ -880,6 +898,7 @@ export class ValidationFormDirective implements OnChanges {
   /** {@link modelErrors}, without those an {@link ErrorVisibility} hides (all of them without one). */
   readonly shownModelErrors = this.validation.shownModelErrors;
 
+  /** Created by Angular. */
   constructor() {
     inject(DestroyRef).onDestroy(() => this.validation.dispose());
   }
@@ -893,6 +912,7 @@ export class ValidationFormDirective implements OnChanges {
     this.validation.revalidate();
   }
 
+  /** @internal */
   static ɵfac: i0.ɵɵFactoryDeclaration<ValidationFormDirective, never> = i0.ɵɵngDeclareFactory({
     minVersion: '12.0.0',
     version: '17.1.0',
@@ -902,6 +922,7 @@ export class ValidationFormDirective implements OnChanges {
     target: i0.ɵɵFactoryTarget.Directive,
   } as never) as never;
 
+  /** @internal */
   static ɵdir: i0.ɵɵDirectiveDeclaration<
     ValidationFormDirective,
     'form:not([ngNoForm]),ng-form,[ngForm]',
@@ -1038,6 +1059,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
   /** Whether the field has errors to show. */
   readonly hasShownErrors: Signal<boolean> = computed(() => this.shownErrors().length > 0);
 
+  /** Created by Angular. */
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       if (this.control) {
@@ -1065,6 +1087,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
     return validation && propertyName ? validation.errorsFor(control, propertyName) : null;
   }
 
+  /** Called by Angular's forms, with what to call when the control should be validated again. */
   registerOnValidatorChange(fn: () => void): void {
     this.onValidatorChange = fn;
   }
@@ -1101,6 +1124,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
     );
   }
 
+  /** @internal */
   static ɵfac: i0.ɵɵFactoryDeclaration<ValidationFieldDirective, never> = i0.ɵɵngDeclareFactory({
     minVersion: '12.0.0',
     version: '17.1.0',
@@ -1110,6 +1134,7 @@ export class ValidationFieldDirective implements Validator, OnChanges {
     target: i0.ɵɵFactoryTarget.Directive,
   } as never) as never;
 
+  /** @internal */
   static ɵdir: i0.ɵɵDirectiveDeclaration<
     ValidationFieldDirective,
     '[ngModel]:not([formControlName]):not([formControl])',
@@ -1171,6 +1196,7 @@ export class ValidationAriaInvalidDirective {
   /** The field's validation, on the same element. */
   readonly field = inject(ValidationFieldDirective, { self: true });
 
+  /** @internal */
   static ɵfac: i0.ɵɵFactoryDeclaration<ValidationAriaInvalidDirective, never> = i0.ɵɵngDeclareFactory({
     minVersion: '12.0.0',
     version: '17.1.0',
@@ -1180,6 +1206,7 @@ export class ValidationAriaInvalidDirective {
     target: i0.ɵɵFactoryTarget.Directive,
   } as never) as never;
 
+  /** @internal */
   static ɵdir: i0.ɵɵDirectiveDeclaration<
     ValidationAriaInvalidDirective,
     '[ngModel][validationAriaInvalid]:not([formControlName]):not([formControl])',

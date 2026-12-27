@@ -24,12 +24,14 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public sealed class DataAnnotationsValidator : Validator
     {
+        /// <summary>Creates the validator. <paramref name="name"/> is the name it is registered under.</summary>
         public DataAnnotationsValidator(string name, string? group, ValidationContextBase? context) : base(name, group, context) { }
 
         /// <summary>A factory for this validator under <paramref name="name"/>.</summary>
         public static ValidatorFactory Factory(string name = "dataAnnotations") =>
             new ValidatorFactory(name, (group, context) => new DataAnnotationsValidator(name, group, context));
 
+        /// <inheritdoc/>
         public override IReadOnlyList<ValidationError> Validate(object? value, ValidationContext? context = null)
         {
             if (value == null) return Array.Empty<ValidationError>();
@@ -70,6 +72,7 @@ namespace IdeaBlade.Validation.Validators
             return errors;
         }
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context) => Validate(value, context).Count == 0;
 
         private ValidationError Error(string name, string? propertyName, object? value, string? message, ValidationContext? context)

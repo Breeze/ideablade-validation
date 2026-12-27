@@ -5,8 +5,15 @@ import type { EntityInfo, StoreQuery } from './context.js';
 import type { EntityStore, NotifyingEntityStore, ValidationServiceOptions } from './validation-service.js';
 
 /** Stops listening for changes: a function, an object with `unsubscribe()` (RxJS, many event APIs), or nothing. */
-export type ChangeTeardown = (() => void) | { unsubscribe(): void } | void;
+export type ChangeTeardown =
+  | (() => void)
+  | {
+      /** Stops listening. */
+      unsubscribe(): void;
+    }
+  | void;
 
+/** The options of {@link createEntityStore}: how to read the entities, and how to hear about changes. */
 export interface CreateEntityStoreOptions {
   /** Returns the current entities. The service reads them once at the start and once per (coalesced) change. */
   entities: () => readonly EntityInfo[];

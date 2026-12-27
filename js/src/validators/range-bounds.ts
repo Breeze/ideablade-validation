@@ -1,7 +1,12 @@
 import { addDuration, type DurationUnit } from '../expressions/duration.js';
 
+const RELATIVE = /^\s*(now|today)\s*(?:([+-])\s*(\d+)\s*([yMwdhm])?)?\s*$/i;
+const RELATIVE_YEAR = /^\s*year\s*(?:([+-])\s*(\d+))?\s*$/i;
+const MAX_YEARS = 150;
+
 /**
- * Resolves range bounds used by the `range`, `dateRange` and `numericRange` validators.
+ * Resolves a bound of the `range`, `dateRange` and `numericRange` validators.
+ * Returns undefined for no bound, and a string it does not recognize unchanged.
  *
  * Supported bound values:
  * - numbers, or numeric strings (`"10"`)
@@ -10,10 +15,6 @@ import { addDuration, type DurationUnit } from '../expressions/duration.js';
  *   w (weeks), d (days), h (hours), m (minutes). A missing unit means years (`now-18` = 18 years ago).
  * - relative years: `year`, `year+1`, `year-5` → a number (the calendar year)
  */
-const RELATIVE = /^\s*(now|today)\s*(?:([+-])\s*(\d+)\s*([yMwdhm])?)?\s*$/i;
-const RELATIVE_YEAR = /^\s*year\s*(?:([+-])\s*(\d+))?\s*$/i;
-const MAX_YEARS = 150;
-
 export function resolveBound(bound: unknown, now: Date = new Date()): number | Date | string | undefined {
   if (bound == null || bound === '') {
     return undefined;

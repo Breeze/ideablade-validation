@@ -46,13 +46,19 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public class RequiredValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% is required";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public RequiredValidator(string? group, ValidationContextBase? context, string name = "required")
             : base(name, group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>required</c> in the metadata does.</summary>
         public static RequiredValidator Create(string? group, ValidationContextBase? context) => new RequiredValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (value is string s) return context.GetValue<bool>("allowEmptyString") || (context.GetValue<bool>("trim") ? s.Trim() : s).Length > 0;
@@ -65,12 +71,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>minLength</c> — strings/collections must have at least <c>minLength</c> characters/items. Empty values pass.</summary>
     public class MinLengthValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be at least %minLength% characters";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public MinLengthValidator(string? group, ValidationContextBase? context) : base("minLength", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>minLength</c> in the metadata does.</summary>
         public static MinLengthValidator Create(string? group, ValidationContextBase? context) => new MinLengthValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -82,12 +94,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>maxLength</c> — strings/collections must have at most <c>maxLength</c> characters/items. Empty values pass.</summary>
     public class MaxLengthValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be at most %maxLength% characters";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public MaxLengthValidator(string? group, ValidationContextBase? context) : base("maxLength", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>maxLength</c> in the metadata does.</summary>
         public static MaxLengthValidator Create(string? group, ValidationContextBase? context) => new MaxLengthValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -102,15 +120,21 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public class RegExpValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% '%value%' does not match the required format";
         private readonly Regex? _regex;
 
+        /// <summary>
+        /// <paramref name="name"/> is the name the validator is registered under. The context's <c>expression</c> is
+        /// the pattern, and its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public RegExpValidator(string name, string? group, ValidationContextBase? context) : base(name, group, WithMessage(context, DefaultMessageTemplate))
         {
             var expression = Context.GetValue("expression");
             if (expression != null) _regex = ToRegex(expression, Context.GetValue<string>("flags"));
         }
 
+        /// <summary>Creates the validator under the given name.</summary>
         public static RegExpValidator Create(string name, string? group, ValidationContextBase? context) => new RegExpValidator(name, group, context);
 
         /// <summary>Converts a configured expression to a .NET regex with JavaScript semantics.</summary>
@@ -127,6 +151,7 @@ namespace IdeaBlade.Validation.Validators
             }
         }
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -138,12 +163,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>currency</c> — numbers pass; strings must look like an amount (1,234.56, -12, $5.00).</summary>
     public class CurrencyValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be a valid currency amount";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public CurrencyValidator(string? group, ValidationContextBase? context) : base("currency", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>currency</c> in the metadata does.</summary>
         public static CurrencyValidator Create(string? group, ValidationContextBase? context) => new CurrencyValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -159,6 +190,9 @@ namespace IdeaBlade.Validation.Validators
         private readonly bool _allowDecimals;
         private readonly bool _allowNegative;
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public NumericValidator(string? group, ValidationContextBase? context, string name = "numeric")
             : base(name, group, WithMessage(context, DefaultMessage(context)))
         {
@@ -174,6 +208,7 @@ namespace IdeaBlade.Validation.Validators
             return context != null && context.GetValue<bool>("allowDecimals") ? "%displayName% must be a number" : "%displayName% must be a whole number";
         }
 
+        /// <summary>Creates the validator, as <c>numeric</c> in the metadata does.</summary>
         public static NumericValidator Create(string? group, ValidationContextBase? context) => new NumericValidator(group, context);
 
         /// <summary><c>integer</c> — whole numbers, negative allowed.</summary>
@@ -186,6 +221,7 @@ namespace IdeaBlade.Validation.Validators
             return new NumericValidator(group, ctx, "integer");
         }
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -205,10 +241,17 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public class RangeValidator : Validator
     {
+        /// <summary>The default message when both bounds are set.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be between %minValueText% and %maxValueText%";
+        /// <summary>The default message when only <c>minValue</c> is set.</summary>
         public const string MinMessageTemplate = "%displayName% must be at least %minValueText%";
+        /// <summary>The default message when only <c>maxValue</c> is set.</summary>
         public const string MaxMessageTemplate = "%displayName% must be at most %maxValueText%";
 
+        /// <summary>
+        /// <paramref name="name"/> is the name the validator is registered under. The context's <c>messageTemplate</c>
+        /// replaces the default message, which depends on the bounds that are set.
+        /// </summary>
         public RangeValidator(string name, string? group, ValidationContextBase? context) : base(name, group, WithMessage(context, Template(context))) { }
 
         private static string Template(ValidationContextBase? context)
@@ -220,8 +263,10 @@ namespace IdeaBlade.Validation.Validators
             return DefaultMessageTemplate;
         }
 
+        /// <summary>Creates the validator, as <c>range</c> in the metadata does.</summary>
         public static RangeValidator Create(string? group, ValidationContextBase? context) => new RangeValidator("range", group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -243,12 +288,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>date</c> — must be a DateTime/DateTimeOffset (or a parseable string when <c>allowString</c> is true).</summary>
     public class DateValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be a valid date";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public DateValidator(string? group, ValidationContextBase? context) : base("date", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>date</c> in the metadata does.</summary>
         public static DateValidator Create(string? group, ValidationContextBase? context) => new DateValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -263,12 +314,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>compare</c> — compares the value with another property: <c>{ "other": "startDate", "op": "&gt;=" }</c>.</summary>
     public class CompareValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% is invalid";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public CompareValidator(string? group, ValidationContextBase? context) : base("compare", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>compare</c> in the metadata does.</summary>
         public static CompareValidator Create(string? group, ValidationContextBase? context) => new CompareValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (ValueHelpers.IsEmpty(value)) return true;
@@ -301,12 +358,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>invalidValues</c> — the value must not equal any of <c>values</c> (<c>/regex/flags</c> entries are patterns).</summary>
     public class InvalidValuesValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "'%value%' is not a valid value for %displayName%";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public InvalidValuesValidator(string? group, ValidationContextBase? context) : base("invalidValues", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>invalidValues</c> in the metadata does.</summary>
         public static InvalidValuesValidator Create(string? group, ValidationContextBase? context) => new InvalidValuesValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context) =>
             ValueHelpers.IsEmpty(value) || !(context.GetValues<object>("values") ?? Array.Empty<object>()).Any(v => ValueHelpers.MatchesEntry(v, value));
     }
@@ -314,12 +377,18 @@ namespace IdeaBlade.Validation.Validators
     /// <summary><c>validValues</c> — the value must equal one of <c>values</c> (<c>/regex/flags</c> entries are patterns).</summary>
     public class ValidValuesValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "'%value%' is not a valid value for %displayName%";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public ValidValuesValidator(string? group, ValidationContextBase? context) : base("validValues", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>validValues</c> in the metadata does.</summary>
         public static ValidValuesValidator Create(string? group, ValidationContextBase? context) => new ValidValuesValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context) =>
             ValueHelpers.IsEmpty(value) || (context.GetValues<object>("values") ?? Array.Empty<object>()).Any(v => ValueHelpers.MatchesEntry(v, value));
     }
@@ -330,12 +399,18 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public class ExpressionValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% is invalid";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public ExpressionValidator(string? group, ValidationContextBase? context) : base("expression", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>expression</c> in the metadata does.</summary>
         public static ExpressionValidator Create(string? group, ValidationContextBase? context) => new ExpressionValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             if (context.GetValue<bool>("skipEmpty") && ValueHelpers.IsEmpty(value)) return true;
@@ -357,12 +432,18 @@ namespace IdeaBlade.Validation.Validators
     /// </summary>
     public class UniqueValidator : Validator
     {
+        /// <summary>The default message.</summary>
         public const string DefaultMessageTemplate = "%displayName% must be unique";
 
+        /// <summary>
+        /// The context has the rule's settings, listed above. Its <c>messageTemplate</c> replaces the default message.
+        /// </summary>
         public UniqueValidator(string? group, ValidationContextBase? context) : base("unique", group, WithMessage(context, DefaultMessageTemplate)) { }
 
+        /// <summary>Creates the validator, as <c>unique</c> in the metadata does.</summary>
         public static UniqueValidator Create(string? group, ValidationContextBase? context) => new UniqueValidator(group, context);
 
+        /// <inheritdoc/>
         protected override bool ValidateCore(object? value, ValidatorFunctionContext context)
         {
             var propertyName = context.PropertyName;
@@ -382,11 +463,20 @@ namespace IdeaBlade.Validation.Validators
     /// <summary>The generic validators, keyed by their metadata names (same names as the TypeScript package).</summary>
     public static class DefaultValidators
     {
+        /// <summary>
+        /// A pattern for e-mail addresses. It only checks the form: something before the <c>@</c>, and a domain with a
+        /// dot after it.
+        /// </summary>
         public static readonly Regex EmailPattern = new Regex(@"^[a-z0-9.!#$%&'*+/=?^_`{|}~ -￯-]+@[a-z0-9 -￯](?:[a-z0-9 -￯-]{0,61}[a-z0-9 -￯])?(?:\.[a-z0-9 -￯](?:[a-z0-9 -￯-]{0,61}[a-z0-9 -￯])?)+$", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
+        /// <summary>A US ZIP code, <c>12345</c> or <c>12345-6789</c>.</summary>
         public static readonly Regex UsZipPattern = new Regex(@"^\d{5}(-\d{4})?$", RegexOptions.ECMAScript);
+        /// <summary>A 10-digit US phone number; punctuation and spaces allowed.</summary>
         public static readonly Regex UsPhonePattern = new Regex(@"^\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}$", RegexOptions.ECMAScript);
+        /// <summary>An amount: an optional sign and <c>$</c>, thousands separators, and up to two decimals.</summary>
         public static readonly Regex CurrencyPattern = new Regex(@"^[+-]?\$?[0-9]{1,3}(?:,?[0-9]{3})*(?:\.[0-9]{1,2})?$", RegexOptions.ECMAScript);
+        /// <summary>A US Social Security number, with or without dashes.</summary>
         public static readonly Regex SsnPattern = new Regex(@"^(\d{3}-\d{2}-\d{4}|\d{9})$", RegexOptions.ECMAScript);
+        /// <summary>A US Federal Employer Identification Number, <c>##-#######</c>.</summary>
         public static readonly Regex FeinPattern = new Regex(@"^\d{2}-\d{7}$", RegexOptions.ECMAScript);
 
         private static ValidatorFactory RegExp(string name, Regex expression, string messageTemplate) =>

@@ -14,8 +14,10 @@ namespace IdeaBlade.Validation
     /// </summary>
     public class ValidationContextBase : Dictionary<string, object?>
     {
+        /// <summary>Creates an empty context.</summary>
         public ValidationContextBase() : base(StringComparer.OrdinalIgnoreCase) { }
 
+        /// <summary>Creates a context with a copy of the given values.</summary>
         public ValidationContextBase(IEnumerable<KeyValuePair<string, object?>>? context) : base(StringComparer.OrdinalIgnoreCase)
         {
             if (context == null) return;
@@ -25,8 +27,10 @@ namespace IdeaBlade.Validation
         /// <summary>Message template with %path% placeholders, e.g. <c>%displayName% is required</c>.</summary>
         public string? MessageTemplate { get => GetValue<string>(nameof(MessageTemplate)); set => SetValue(nameof(MessageTemplate), value); }
 
+        /// <summary>The name messages use for the property.</summary>
         public string? DisplayName { get => GetValue<string>(nameof(DisplayName)); set => SetValue(nameof(DisplayName), value); }
 
+        /// <summary>Gets a value as it is; null when there is none.</summary>
         public object? GetValue(string name) => TryGetValue(name, out var value) ? value : null;
 
         /// <summary>Gets a value converted to <typeparamref name="T"/> (numbers, strings, booleans, JSON elements are converted).</summary>
@@ -40,16 +44,21 @@ namespace IdeaBlade.Validation
             return new[] { Extensions.ConvertTo<T>(value) };
         }
 
+        /// <summary>Sets a value.</summary>
         public void SetValue<T>(string name, T value) => this[Extensions.ToCamelCase(name)] = value;
     }
 
     /// <summary>Context available when a validator runs against a model.</summary>
     public class ValidationContext : ValidationContextBase
     {
+        /// <summary>Creates an empty context.</summary>
         public ValidationContext() { }
+        /// <summary>Creates a context with a copy of the given values.</summary>
         public ValidationContext(IEnumerable<KeyValuePair<string, object?>>? context) : base(context) { }
 
+        /// <summary>The model being validated.</summary>
         public object? Model { get => GetValue(nameof(Model)); set => SetValue(nameof(Model), value); }
+        /// <summary>The model type. Default: the name of the model's CLR type.</summary>
         public string? ModelType { get => GetValue<string>(nameof(ModelType)) ?? Model?.GetType().Name; set => SetValue(nameof(ModelType), value); }
         /// <summary>The property being validated, for a property validator.</summary>
         public string? PropertyName { get => GetValue<string>(nameof(PropertyName)); set => SetValue(nameof(PropertyName), value); }
@@ -58,8 +67,11 @@ namespace IdeaBlade.Validation
         /// or by the validator itself. See <see cref="ValidationError.PropertyNames"/>.
         /// </summary>
         public IReadOnlyList<string>? PropertyNames { get => GetValue(nameof(PropertyNames)) as IReadOnlyList<string>; set => SetValue(nameof(PropertyNames), value); }
+        /// <summary>The metadata of the model type.</summary>
         public ModelMetadata? Metadata { get => GetValue(nameof(Metadata)) as ModelMetadata; set => SetValue(nameof(Metadata), value); }
+        /// <summary>Whether the rule runs on the client. False when <see cref="ValidationService"/> runs it.</summary>
         public bool IsClient { get => GetValue<bool>(nameof(IsClient)); set => SetValue(nameof(IsClient), value); }
+        /// <summary>Whether the rule runs on the server. True when <see cref="ValidationService"/> runs it.</summary>
         public bool IsServer { get => GetValue<bool>(nameof(IsServer)); set => SetValue(nameof(IsServer), value); }
 
         /// <summary>Evaluator used for conditions and the <c>expression</c> validator.</summary>
@@ -84,10 +96,16 @@ namespace IdeaBlade.Validation
     /// <summary>Context passed to a validator function: the validation context plus the value under validation.</summary>
     public class ValidatorFunctionContext : ValidationContext
     {
+        /// <summary>Creates an empty context.</summary>
         public ValidatorFunctionContext() { }
+        /// <summary>Creates a context with a copy of the given values.</summary>
         public ValidatorFunctionContext(IEnumerable<KeyValuePair<string, object?>>? context) : base(context) { }
 
+        /// <summary>
+        /// The value being validated: the property's for a property rule, the model for a model-level rule.
+        /// </summary>
         public object? Value { get => GetValue(nameof(Value)); set => SetValue(nameof(Value), value); }
+        /// <summary>The name of the validator that is running.</summary>
         public string? ValidatorName { get => GetValue<string>(nameof(ValidatorName)); set => SetValue(nameof(ValidatorName), value); }
 
         /// <summary>The exception thrown by the validator, if it failed with an exception.</summary>

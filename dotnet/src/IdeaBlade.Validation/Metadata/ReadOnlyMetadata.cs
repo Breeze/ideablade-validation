@@ -42,7 +42,11 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>A read-only view of <see cref="PropertyMetadata"/>.</summary>
     public interface IReadOnlyPropertyMetadata
     {
+        /// <summary>The property's name in the metadata.</summary>
         string PropertyName { get; }
+        /// <summary>
+        /// The name messages use for the property; null when neither the metadata nor a rule source sets one.
+        /// </summary>
         string? DisplayName { get; }
         /// <summary>The property whose rules this one inherits (<c>from</c>), if any.</summary>
         PropertyReference? From { get; }
@@ -55,6 +59,7 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>A read-only view of <see cref="ModelMetadata"/>.</summary>
     public interface IReadOnlyModelMetadata
     {
+        /// <summary>The name of the model type.</summary>
         string ModelType { get; }
         /// <summary>The model type this one extends, if any.</summary>
         string? Extends { get; }

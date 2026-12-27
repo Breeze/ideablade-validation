@@ -7,9 +7,13 @@
 
 /** A host namespace exposed to expressions (e.g. `Math`, `Date`). Only listed members are reachable. */
 export class SafeNamespace {
+  /** Creates a namespace from the members expressions may use. */
   constructor(
+    /** The name, used in error messages. */
     readonly name: string,
+    /** The members expressions can reach, by name. */
     readonly members: Readonly<Record<string, unknown>>,
+    /** What calling the namespace itself does, as in `Number('12')`. Without it, it can't be called. */
     readonly call?: (...args: unknown[]) => unknown,
   ) {}
 }

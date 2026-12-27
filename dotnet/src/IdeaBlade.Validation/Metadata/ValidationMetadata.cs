@@ -31,6 +31,7 @@ namespace IdeaBlade.Validation.Metadata
             Property = property;
         }
 
+        /// <summary>The rule as the metadata has it.</summary>
         public RuleConfig Config { get; }
         /// <summary>Optional stable identifier of the rule, reported as <see cref="ValidationError.Id"/>.</summary>
         public string? Id => Config.Id;
@@ -160,8 +161,11 @@ namespace IdeaBlade.Validation.Metadata
     /// <summary>A property another property inherits its rules from (<c>"from": "Customer.email"</c>).</summary>
     public sealed class PropertyReference
     {
+        /// <summary>Creates a reference to a model type's property.</summary>
         public PropertyReference(string modelType, string propertyName) { ModelType = modelType; PropertyName = propertyName; }
+        /// <summary>The model type that has the property.</summary>
         public string ModelType { get; }
+        /// <summary>The property's name in the metadata.</summary>
         public string PropertyName { get; }
     }
 
@@ -183,9 +187,13 @@ namespace IdeaBlade.Validation.Metadata
             _owner = model.Owner;
         }
 
+        /// <summary>The property's name in the metadata.</summary>
         public string PropertyName { get; }
         /// <summary>This property's own configs, without the rules inherited through <c>from</c>.</summary>
         public IReadOnlyList<PropertyValidationConfig> Configs { get; }
+        /// <summary>
+        /// The name messages use for the property; null when neither the metadata nor a rule source sets one.
+        /// </summary>
         public string? DisplayName => ResolvedConfigs.Select(c => c.DisplayName).LastOrDefault(v => v != null);
 
         /// <summary>The property whose rules this one inherits (<c>from</c>), if any.</summary>
@@ -287,12 +295,18 @@ namespace IdeaBlade.Validation.Metadata
             Configs = configs;
         }
 
+        /// <summary>The metadata this model type is part of.</summary>
         public ValidationMetadata Owner { get; }
+        /// <summary>The name of the model type.</summary>
         public string ModelType { get; }
+        /// <summary>The model type's own configs, one from each metadata map that defines it.</summary>
         public IReadOnlyList<ModelValidationConfig> Configs { get; }
+        /// <summary>The model type this one inherits from (<c>extends</c>), if any.</summary>
         public string? Extends => Configs.Select(c => c.Extends).LastOrDefault(v => v != null);
+        /// <summary>The model's condition: its own, or else the parent's.</summary>
         public string? Condition => Configs.Select(c => c.Condition).LastOrDefault(v => v != null) ?? Parent?.Condition;
 
+        /// <summary>The metadata of the model type this one inherits from, if any.</summary>
         public ModelMetadata? Parent
         {
             get
@@ -376,6 +390,9 @@ namespace IdeaBlade.Validation.Metadata
             public void Dispose() => _release();
         }
 
+        /// <summary>
+        /// The metadata of one property by its metadata name, inherited ones included; null when it has none.
+        /// </summary>
         public PropertyMetadata? GetProperty(string propertyName) => Properties.FirstOrDefault(p => p.PropertyName == propertyName);
 
         IReadOnlyModelMetadata? IReadOnlyModelMetadata.Parent => Parent;
@@ -434,6 +451,7 @@ namespace IdeaBlade.Validation.Metadata
             return detail.Length > 0 ? $"{where}: '{rule.Validator}' ({detail})" : $"{where}: '{rule.Validator}'";
         }
 
+        /// <summary>The properties that have at least one asynchronous rule.</summary>
         public IReadOnlyList<PropertyMetadata> GetAsyncProperties() => Properties.Where(p => p.Rules.Any(r => r.IsAsync)).ToList();
 
         /// <summary>
@@ -478,6 +496,10 @@ namespace IdeaBlade.Validation.Metadata
         private ConcurrentDictionary<string, ModelMetadata> _models = new ConcurrentDictionary<string, ModelMetadata>(StringComparer.Ordinal);
         private GlobalMetadata? _global;
 
+        /// <summary>
+        /// Creates the metadata from its maps, the validators its rules name, and optionally an evaluator and rule
+        /// sources.
+        /// </summary>
         public ValidationMetadata(
             IEnumerable<ModelValidationMetadataMap>? metadata,
             IEnumerable<ValidatorFactory> validatorFactories,
@@ -494,7 +516,9 @@ namespace IdeaBlade.Validation.Metadata
             SetMetadata(metadata ?? Enumerable.Empty<ModelValidationMetadataMap>(), suppressChangeEvent: true);
         }
 
+        /// <summary>The registered validator factories, including those of the rule sources.</summary>
         public IReadOnlyList<ValidatorFactory> ValidatorFactories { get; }
+        /// <summary>Evaluates the conditions and expressions.</summary>
         public IExpressionEvaluator ExpressionEvaluator { get; }
         /// <summary>Sources of property rules outside the metadata, consulted for <c>from</c> references.</summary>
         public IReadOnlyList<IValidationRuleSource> RuleSources { get; }
@@ -502,6 +526,7 @@ namespace IdeaBlade.Validation.Metadata
         /// <summary>Raised after <see cref="SetMetadata"/> replaces the metadata.</summary>
         public event EventHandler? MetadataChanged;
 
+        /// <summary>The rules that apply to every model type.</summary>
         public GlobalMetadata GlobalMetadata
         {
             get
@@ -520,7 +545,9 @@ namespace IdeaBlade.Validation.Metadata
         public ModelMetadata GetModelMetadata(string modelType) =>
             _models.GetOrAdd(modelType, type => new ModelMetadata(this, type, _maps.Select(m => m.Models.TryGetValue(type, out var c) ? c : null).Where(c => c != null).Select(c => c!).ToList()));
 
+        /// <summary>Returns metadata for the model type named after a CLR type.</summary>
         public ModelMetadata GetModelMetadata(Type modelType) => GetModelMetadata(modelType.Name);
+        /// <summary>Returns metadata for the model type named after a CLR type.</summary>
         public ModelMetadata GetModelMetadata<T>() => GetModelMetadata(typeof(T));
 
         /// <summary>Replaces the metadata.</summary>
