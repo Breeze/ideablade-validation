@@ -1,6 +1,6 @@
 # React
 
-`ideablade-validation/react` provides a context provider and hooks. It works with React 18 and 19, and your components never handle Observables directly.
+`ideablade-validation/react` provides a context provider and hooks. It works with React 18 and 19, and your components never handle Observables directly. Every export is listed in the [API reference](https://breeze.github.io/ideablade-validation/api/js/ideablade-validation/react/).
 
 ## Setup
 

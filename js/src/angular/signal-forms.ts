@@ -4,6 +4,8 @@
  *
  * @example
  * readonly nameForm = form(signal<ResourceName>({ ... }), (name) => validateWithMetadata(name, { modelType: 'ResourceName' }));
+ *
+ * @module ideablade-validation/angular/signal-forms
  */
 import { DestroyRef, inject, resource, signal, untracked } from '@angular/core';
 import {

@@ -11,3 +11,10 @@ TestResults/
 artifacts/
 *.nupkg
 *.snupkg
+
+# Documentation site (generated, see DOCS.md)
+docs/api/js/
+docs/dotnet-api/reference/
+docs/_site/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

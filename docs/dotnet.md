@@ -1,10 +1,11 @@
 # .NET (`IdeaBlade.Validation`)
 
-`IdeaBlade.Validation` is the server-side counterpart of `ideablade-validation`. It uses the same JSON metadata, the same validator names and messages, and the same expression language (both test suites run [`spec/expression-conformance.json`](../spec/expression-conformance.json)), so a rule behaves the same in the browser and on the server.
+`IdeaBlade.Validation` is the server-side counterpart of `ideablade-validation`. It uses the same JSON metadata, the same validator names and messages, and the same expression language (both test suites run [`spec/expression-conformance.json`](https://github.com/Breeze/ideablade-validation/blob/main/spec/expression-conformance.json)), so a rule behaves the same in the browser and on the server.
 
 - Targets `netstandard2.0` (.NET Framework 4.6.2+), `net8.0` and `net10.0`.
 - Dependencies: `System.Text.Json`, `Microsoft.Extensions.DependencyInjection.Abstractions`, plus `Microsoft.Bcl.AsyncInterfaces` on netstandard2.0 only.
 - Works with any persistence layer: it validates any CLR object (POCOs, DTOs, EF entities, a save bundle) and doesn't depend on Breeze or an ORM. Your data layer plugs in through the [model type resolver](#model-type-names), [entity stores](#entity-stores), rule sources (`IValidationRuleSource`) and validators ([concepts.md](concepts.md#integrating-your-data-layer)).
+- Every public type is listed in the [API reference](https://breeze.github.io/ideablade-validation/api/dotnet/).
 
 ```
 dotnet add package IdeaBlade.Validation

@@ -1,0 +1,25 @@
+{
+  "name": "ideablade-validation-docs",
+  "private": true,
+  "description": "Builds the documentation site: the guides with VitePress, the TypeScript API reference with TypeDoc and the .NET one with DocFX. The npm package itself is in js/. See DOCS.md.",
+  "type": "module",
+  "scripts": {
+    "docs:api:js": "typedoc",
+    "docs:api:dotnet": "node scripts/build-dotnet-api.mjs",
+    "docs:dev": "npm run docs:api:js && vitepress dev docs",
+    "docs:build": "npm run docs:api:js && npm run docs:api:dotnet && vitepress build docs && node scripts/merge-dotnet-api.mjs && npm run docs:check-anchors",
+    "docs:check-anchors": "node scripts/check-doc-anchors.mjs",
+    "docs:preview": "vitepress preview docs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typedoc-vitepress-theme": "^1.1.4",
+    "typescript": "~6.0.3",
+    "vitepress": "^1.6.4"
+  }
+}

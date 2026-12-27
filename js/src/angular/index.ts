@@ -13,6 +13,8 @@
  *
  * // component
  * readonly validation = inject(ValidationService);
+ *
+ * @module ideablade-validation/angular
  */
 import * as i0 from '@angular/core';
 import {
@@ -104,7 +106,7 @@ export interface ValidationConfig extends Pick<ValidationServiceOptions, 'asyncT
 
   /** Sources of property rules outside the metadata, such as `breezeRuleSource(metadataStore)`. */
   ruleSources?: RuleSource[];
-  /** Replaces the default {@link SafeExpressionEvaluator}. */
+  /** Replaces the default `SafeExpressionEvaluator`. */
   expressionEvaluator?: ExpressionEvaluator;
 }
 
