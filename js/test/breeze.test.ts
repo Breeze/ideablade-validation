@@ -1,4 +1,4 @@
-import { DataProperty, DataType, EntityManager, EntityState, EntityType, MetadataStore, Validator, type Entity } from 'breeze-client';
+import { ComplexType, DataProperty, DataType, EntityManager, EntityState, EntityType, MetadataStore, Validator, type Entity } from 'breeze-client';
 import { filter, firstValueFrom, skip, toArray } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
@@ -103,6 +103,21 @@ describe('breezeRuleSource', () => {
     expect(service.hasAsyncValidators('CustomerForm', inherited('email'))).toBe(true);
     const errors = await firstValueFrom(service.validateModelAsync({ name: 'Ann', email: 'taken@example.com' }, 'CustomerForm'));
     expect(errors.map((e) => e.errorMessage)).toEqual(['email is taken']);
+  });
+
+  it('gives a view model property the Breeze rules of a complex type property', () => {
+    const store = new MetadataStore();
+    const location = new ComplexType({ shortName: 'Location', namespace: 'Test' });
+    location.addProperty(
+      new DataProperty({ name: 'city', dataType: DataType.String, validators: [Validator.maxLength({ maxLength: 5 })] }),
+    );
+    store.addEntityType(location);
+    const service = createValidationService({
+      metadata: { AddressForm: { properties: { city: { from: 'Location' } } } },
+      ruleSources: [breezeRuleSource(store)],
+    });
+    expect(service.validateModelSync({ city: 'Too long city' }, 'AddressForm').map((e) => e.propertyNames)).toEqual([['city']]);
+    expect(service.validateModelSync({ city: 'Bonn' }, 'AddressForm')).toEqual([]);
   });
 
   it('knows every property of the entity type, with or without validators, and nothing else', () => {
