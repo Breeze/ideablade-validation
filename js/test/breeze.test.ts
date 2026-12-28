@@ -89,7 +89,7 @@ describe('breezeRuleSource', () => {
   it('is async only for a property that has async Breeze validators', async () => {
     // Otherwise a form would wait for an async check with nothing to do (Signal Forms: pending, so no submit).
     const manager = makeManager();
-    const customer = manager.metadataStore.getEntityType('Customer') as EntityType;
+    const customer = manager.metadataStore.getAsEntityType('Customer');
     customer.getProperty('email')!.validators.push(
       new Validator('notTaken', async (value: unknown) => value !== 'taken@example.com', { messageTemplate: '%displayName% is taken' }),
     );
@@ -200,7 +200,7 @@ describe('validationErrorsOf', () => {
 describe('breeze validator with Breeze 3 async validators', () => {
   function makeAsyncManager() {
     const manager = makeManager();
-    const customer = manager.metadataStore.getEntityType('Customer') as EntityType;
+    const customer = manager.metadataStore.getAsEntityType('Customer');
     const syncRuns = { count: 0 };
     customer.getProperty('archived')!.validators.push(new Validator('counted', () => (syncRuns.count++, true)));
     const taken = new Validator(

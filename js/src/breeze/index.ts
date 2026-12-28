@@ -180,7 +180,7 @@ export function breezeRuleSource(metadataStore: MetadataStore | (() => MetadataS
   return {
     validators: [breezePropertyValidator],
     getPropertyRules(modelType, propertyName) {
-      const type = store().getEntityType(modelType, true) as EntityType | null;
+      const type = store().getStructuralType(modelType, true) as EntityType | null;
       const property = type?.getProperty?.(propertyName) as BreezeProperty | null | undefined;
       if (!property) {
         return undefined;
